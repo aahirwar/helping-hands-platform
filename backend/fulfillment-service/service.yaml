@@ -1,0 +1,14 @@
+service: fulfillment-service
+layer: fulfillment-tracking
+responsibilities:
+  - Capture helper offers and commitments.
+  - Track delivery, proof of delivery, beneficiary confirmation, and case closure.
+  - Record direct help, payment, or service fulfillment.
+data_owned:
+  - commitments
+  - fulfillment_records
+events_published:
+  - HelperCommitted
+  - HelpDelivered
+  - BeneficiaryConfirmed
+  - CaseClosed

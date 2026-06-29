@@ -1,0 +1,142 @@
+openapi: 3.1.0
+info:
+  title: Helping Hands Platform API
+  version: 0.1.0
+  description: Initial API contract for connecting helpers, beneficiaries, and verifiers.
+servers:
+  - url: http://localhost:8080
+    description: Local API gateway
+tags:
+  - name: Users
+  - name: Needs
+  - name: Verification
+  - name: Matching
+  - name: Fulfillment
+  - name: Impact
+paths:
+  /api/v1/users:
+    post:
+      tags: [Users]
+      summary: Register a helper, beneficiary, verifier, or organization.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateUserRequest'
+      responses:
+        '201':
+          description: User registered.
+  /api/v1/needs:
+    post:
+      tags: [Needs]
+      summary: Submit a new help request.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateNeedRequest'
+      responses:
+        '201':
+          description: Need request created.
+    get:
+      tags: [Needs]
+      summary: Search need requests by locality, category, urgency, and status.
+      responses:
+        '200':
+          description: Matching need requests returned.
+  /api/v1/needs/{needId}/verify:
+    post:
+      tags: [Verification]
+      summary: Start or update verification for a need request.
+      parameters:
+        - $ref: '#/components/parameters/NeedId'
+      responses:
+        '202':
+          description: Verification accepted.
+  /api/v1/needs/{needId}/matches:
+    post:
+      tags: [Matching]
+      summary: Generate helper recommendations for a verified need.
+      parameters:
+        - $ref: '#/components/parameters/NeedId'
+      responses:
+        '200':
+          description: Ranked helper recommendations returned.
+  /api/v1/commitments:
+    post:
+      tags: [Fulfillment]
+      summary: Record a helper offer or commitment.
+      responses:
+        '201':
+          description: Commitment recorded.
+  /api/v1/fulfillments/{fulfillmentId}/confirm:
+    post:
+      tags: [Fulfillment]
+      summary: Confirm help delivery and close the case when complete.
+      parameters:
+        - name: fulfillmentId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Fulfillment confirmed.
+  /api/v1/impact/summary:
+    get:
+      tags: [Impact]
+      summary: Return aggregate impact metrics for dashboards and transparency reports.
+      responses:
+        '200':
+          description: Impact summary returned.
+components:
+  parameters:
+    NeedId:
+      name: needId
+      in: path
+      required: true
+      schema:
+        type: string
+  schemas:
+    CreateUserRequest:
+      type: object
+      required: [role, displayName, phone, locality]
+      properties:
+        role:
+          type: string
+          enum: [HELPER, BENEFICIARY, VERIFIER, ORGANIZATION, ADMIN]
+        displayName:
+          type: string
+        phone:
+          type: string
+        email:
+          type: string
+          format: email
+        locality:
+          type: string
+        helpAreas:
+          type: array
+          items:
+            type: string
+    CreateNeedRequest:
+      type: object
+      required: [beneficiaryId, category, description, urgency, locality]
+      properties:
+        beneficiaryId:
+          type: string
+        category:
+          type: string
+          enum: [MEDICAL, FOOD_SHELTER, EDUCATION, LEGAL, LIVELIHOOD]
+        description:
+          type: string
+        urgency:
+          type: string
+          enum: [LOW, MEDIUM, HIGH, CRITICAL]
+        locality:
+          type: string
+        documents:
+          type: array
+          items:
+            type: string

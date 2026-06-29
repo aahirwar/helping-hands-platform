@@ -1,0 +1,10 @@
+service: impact-service
+layer: impact-transparency
+responsibilities:
+  - Aggregate real-time impact dashboards.
+  - Produce public transparency reports.
+  - Manage ratings, reviews, and reputation summaries.
+data_owned:
+  - impact_metrics
+  - transparency_reports
+  - ratings_reviews

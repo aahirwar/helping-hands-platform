@@ -1,0 +1,12 @@
+service: verification-service
+layer: verification-trust
+responsibilities:
+  - Identity verification by Aadhaar, mobile, email, and KYC checks where legally available.
+  - Document verification for medical, income, school, and legal records.
+  - Community verification by local volunteers, NGOs, and citizens.
+  - Manual review queues for ambiguous cases.
+data_owned:
+  - verification_cases
+events_published:
+  - NeedVerified
+  - NeedRejected

@@ -1,0 +1,45 @@
+{
+  "expo": {
+    "name": "Helping Hands",
+    "slug": "helping-hands-mobile-app",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "assetBundlePatterns": [
+      "**/*"
+    ],
+    "ios": {
+      "supportsTablet": true
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#f7f6f0"
+      },
+      "package": "com.anonymous.helpinghandsmobileapp"
+    },
+    "web": {
+      "bundler": "metro"
+    },
+    "plugins": [
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "compileSdkVersion": 35,
+            "targetSdkVersion": 35,
+            "buildToolsVersion": "35.0.0",
+            "useLegacyPackaging": false,
+            "usesCleartextTraffic": true
+          }
+        }
+      ],
+      [
+        "./plugins/withAndroid16KbPageSize",
+        {
+          "ndkVersion": "28.0.13004108"
+        }
+      ],
+      "expo-font"
+    ]
+  }
+}

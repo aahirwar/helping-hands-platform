@@ -1,0 +1,20 @@
+# Build outputs
+target/
+build/
+dist/
+node_modules/
+
+# Local configuration
+.env
+.env.local
+
+# IDE and OS files
+.idea/
+.vscode/
+.DS_Store
+
+# Runtime data
+*.log
+data/postgres/runtime/
+data/redis/runtime/
+data/object-storage/runtime/

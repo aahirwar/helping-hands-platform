@@ -1,0 +1,14 @@
+service: notification-service
+layer: core-services
+responsibilities:
+  - Send SMS, WhatsApp, push, email, and voice/IVR notifications.
+  - Localize notifications based on user preferences.
+  - Handle delivery receipts and retries.
+data_owned:
+  - notification_attempts
+events_consumed:
+  - NeedSubmitted
+  - NeedVerified
+  - MatchGenerated
+  - HelperCommitted
+  - CaseClosed

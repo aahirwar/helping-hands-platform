@@ -1,0 +1,12 @@
+service: user-service
+layer: core-services
+responsibilities:
+  - Profile management for helpers, beneficiaries, verifiers, admins, and organizations.
+  - Roles and permissions.
+  - Helper service areas, skills, availability, and impact history.
+data_owned:
+  - users
+  - helper_profiles
+  - beneficiary_profiles
+events_published:
+  - UserRegistered

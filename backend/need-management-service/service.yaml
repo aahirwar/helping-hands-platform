@@ -1,0 +1,10 @@
+service: need-management-service
+layer: core-services
+responsibilities:
+  - Create and update help requests.
+  - Track category, urgency, locality, documents, and lifecycle status.
+  - Expose request status to beneficiaries and helpers.
+data_owned:
+  - need_requests
+events_published:
+  - NeedSubmitted

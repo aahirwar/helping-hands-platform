@@ -1,0 +1,331 @@
+import { StatusBar } from 'expo-status-bar';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  ActivityIndicator,
+  Alert,
+  FlatList,
+  Pressable,
+  SafeAreaView,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View
+} from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { api, HelperMatch, ImpactSummary, NeedCategory, NeedRequest, Role, Urgency, UserProfile } from './src/api';
+
+const categories: NeedCategory[] = ['MEDICAL', 'FOOD_SHELTER', 'EDUCATION', 'LEGAL', 'LIVELIHOOD'];
+const urgencies: Urgency[] = ['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'];
+
+export default function App() {
+  const [activeTab, setActiveTab] = useState<'home' | 'request' | 'needs' | 'impact'>('home');
+  const [loading, setLoading] = useState(false);
+  const [currentUser, setCurrentUser] = useState<UserProfile | null>(null);
+  const [needs, setNeeds] = useState<NeedRequest[]>([]);
+  const [matches, setMatches] = useState<Record<string, HelperMatch[]>>({});
+  const [impact, setImpact] = useState<ImpactSummary | null>(null);
+
+  const refresh = useCallback(async () => {
+    setLoading(true);
+    try {
+      const [nextNeeds, nextImpact] = await Promise.all([api.listNeeds(), api.impactSummary()]);
+      setNeeds(nextNeeds);
+      setImpact(nextImpact);
+    } catch (error) {
+      Alert.alert('Unable to sync', error instanceof Error ? error.message : 'Check the API gateway connection.');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    refresh();
+  }, [refresh]);
+
+  const tabs = useMemo(() => [
+    { id: 'home' as const, icon: 'home-outline' as const, label: 'Home' },
+    { id: 'request' as const, icon: 'add-circle-outline' as const, label: 'Request' },
+    { id: 'needs' as const, icon: 'list-outline' as const, label: 'Needs' },
+    { id: 'impact' as const, icon: 'stats-chart-outline' as const, label: 'Impact' }
+  ], []);
+
+  return (
+    <SafeAreaView style={styles.screen}>
+      <StatusBar style="dark" />
+      <View style={styles.header}>
+        <View>
+          <Text style={styles.title}>Helping Hands</Text>
+          <Text style={styles.subtitle}>Local aid coordination</Text>
+        </View>
+        <Pressable style={styles.iconButton} onPress={refresh} disabled={loading}>
+          {loading ? <ActivityIndicator color="#17403b" /> : <Ionicons name="refresh" size={22} color="#17403b" />}
+        </Pressable>
+      </View>
+
+      <View style={styles.content}>
+        {activeTab === 'home' && <HomeScreen currentUser={currentUser} onUserCreated={setCurrentUser} />}
+        {activeTab === 'request' && <RequestScreen currentUser={currentUser} onCreated={(need) => {
+          setNeeds((items) => [need, ...items]);
+          setActiveTab('needs');
+        }} />}
+        {activeTab === 'needs' && <NeedsScreen needs={needs} matches={matches} onVerify={async (needId) => {
+          await api.verifyNeed(needId);
+          await refresh();
+        }} onMatch={async (needId) => {
+          const nextMatches = await api.matchHelpers(needId);
+          setMatches((state) => ({ ...state, [needId]: nextMatches }));
+        }} />}
+        {activeTab === 'impact' && <ImpactScreen impact={impact} />}
+      </View>
+
+      <View style={styles.tabBar}>
+        {tabs.map((tab) => (
+          <Pressable key={tab.id} style={[styles.tab, activeTab === tab.id && styles.tabActive]} onPress={() => setActiveTab(tab.id)}>
+            <Ionicons name={tab.icon} size={20} color={activeTab === tab.id ? '#f7f6f0' : '#17403b'} />
+            <Text style={[styles.tabText, activeTab === tab.id && styles.tabTextActive]}>{tab.label}</Text>
+          </Pressable>
+        ))}
+      </View>
+    </SafeAreaView>
+  );
+}
+
+function HomeScreen({ currentUser, onUserCreated }: { currentUser: UserProfile | null; onUserCreated: (user: UserProfile) => void }) {
+  const [role, setRole] = useState<Role>('BENEFICIARY');
+  const [displayName, setDisplayName] = useState('Asha Kumar');
+  const [phone, setPhone] = useState('+919876543210');
+  const [locality, setLocality] = useState('Indiranagar');
+
+  async function submit() {
+    try {
+      const user = await api.createUser({
+        role,
+        displayName,
+        phone,
+        locality,
+        helpAreas: role === 'HELPER' ? ['MEDICAL', 'FOOD_SHELTER'] : []
+      });
+      onUserCreated(user);
+    } catch (error) {
+      Alert.alert('Registration failed', error instanceof Error ? error.message : 'Try again.');
+    }
+  }
+
+  return (
+    <ScrollView contentContainerStyle={styles.stack}>
+      <Panel title="Field Profile">
+        {currentUser ? (
+          <View style={styles.successBox}>
+            <Text style={styles.successTitle}>{currentUser.displayName}</Text>
+            <Text style={styles.muted}>{currentUser.role} in {currentUser.locality}</Text>
+            <Text style={styles.muted}>Trust score {currentUser.trustScore}</Text>
+          </View>
+        ) : (
+          <>
+            <SegmentedControl values={['BENEFICIARY', 'HELPER', 'VERIFIER']} selected={role} onSelect={(value) => setRole(value as Role)} />
+            <Field label="Name" value={displayName} onChangeText={setDisplayName} />
+            <Field label="Phone" value={phone} onChangeText={setPhone} keyboardType="phone-pad" />
+            <Field label="Locality" value={locality} onChangeText={setLocality} />
+            <PrimaryButton icon="person-add-outline" label="Create profile" onPress={submit} />
+          </>
+        )}
+      </Panel>
+    </ScrollView>
+  );
+}
+
+function RequestScreen({ currentUser, onCreated }: { currentUser: UserProfile | null; onCreated: (need: NeedRequest) => void }) {
+  const [category, setCategory] = useState<NeedCategory>('MEDICAL');
+  const [urgency, setUrgency] = useState<Urgency>('HIGH');
+  const [description, setDescription] = useState('Need medicine support for seven days.');
+  const [locality, setLocality] = useState(currentUser?.locality ?? 'Indiranagar');
+
+  async function submit() {
+    if (!currentUser) {
+      Alert.alert('Create a beneficiary profile first');
+      return;
+    }
+    try {
+      const need = await api.createNeed({
+        beneficiaryId: currentUser.id,
+        category,
+        urgency,
+        description,
+        locality,
+        documents: []
+      });
+      onCreated(need);
+    } catch (error) {
+      Alert.alert('Request failed', error instanceof Error ? error.message : 'Try again.');
+    }
+  }
+
+  return (
+    <ScrollView contentContainerStyle={styles.stack}>
+      <Panel title="New Help Request">
+        <SegmentedControl values={categories} selected={category} onSelect={(value) => setCategory(value as NeedCategory)} />
+        <SegmentedControl values={urgencies} selected={urgency} onSelect={(value) => setUrgency(value as Urgency)} />
+        <Field label="Locality" value={locality} onChangeText={setLocality} />
+        <Field label="Description" value={description} onChangeText={setDescription} multiline />
+        <PrimaryButton icon="send-outline" label="Submit request" onPress={submit} />
+      </Panel>
+    </ScrollView>
+  );
+}
+
+function NeedsScreen({ needs, matches, onVerify, onMatch }: {
+  needs: NeedRequest[];
+  matches: Record<string, HelperMatch[]>;
+  onVerify: (needId: string) => Promise<void>;
+  onMatch: (needId: string) => Promise<void>;
+}) {
+  return (
+    <FlatList
+      contentContainerStyle={styles.stack}
+      data={needs}
+      keyExtractor={(item) => item.id}
+      ListEmptyComponent={<Text style={styles.empty}>No needs synced yet.</Text>}
+      renderItem={({ item }) => (
+        <View style={styles.needCard}>
+          <View style={styles.rowBetween}>
+            <Text style={styles.needTitle}>{item.category.replace('_', ' ')}</Text>
+            <Text style={styles.status}>{item.status}</Text>
+          </View>
+          <Text style={styles.muted}>{item.locality} · {item.urgency}</Text>
+          <Text style={styles.body}>{item.description}</Text>
+          <View style={styles.actions}>
+            <SmallButton icon="shield-checkmark-outline" label="Verify" onPress={() => onVerify(item.id)} />
+            <SmallButton icon="people-outline" label="Match" onPress={() => onMatch(item.id)} />
+          </View>
+          {(matches[item.id] ?? []).map((match) => (
+            <View key={match.helperId} style={styles.matchRow}>
+              <Text style={styles.matchName}>{match.displayName}</Text>
+              <Text style={styles.muted}>{match.score}% · {match.reason}</Text>
+            </View>
+          ))}
+        </View>
+      )}
+    />
+  );
+}
+
+function ImpactScreen({ impact }: { impact: ImpactSummary | null }) {
+  const stats = impact ? [
+    ['Users', impact.totalUsers],
+    ['Needs', impact.totalNeeds],
+    ['Verified', impact.verifiedNeeds],
+    ['Commitments', impact.commitments],
+    ['Closed', impact.closedCases]
+  ] : [];
+
+  return (
+    <View style={styles.statsGrid}>
+      {stats.map(([label, value]) => (
+        <View key={label} style={styles.statTile}>
+          <Text style={styles.statValue}>{value}</Text>
+          <Text style={styles.muted}>{label}</Text>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+function Panel({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <View style={styles.panel}>
+      <Text style={styles.panelTitle}>{title}</Text>
+      {children}
+    </View>
+  );
+}
+
+function Field(props: { label: string; value: string; onChangeText: (value: string) => void; multiline?: boolean; keyboardType?: 'default' | 'phone-pad' }) {
+  return (
+    <View style={styles.field}>
+      <Text style={styles.label}>{props.label}</Text>
+      <TextInput
+        style={[styles.input, props.multiline && styles.textArea]}
+        value={props.value}
+        onChangeText={props.onChangeText}
+        multiline={props.multiline}
+        keyboardType={props.keyboardType ?? 'default'}
+      />
+    </View>
+  );
+}
+
+function SegmentedControl({ values, selected, onSelect }: { values: string[]; selected: string; onSelect: (value: string) => void }) {
+  return (
+    <View style={styles.segments}>
+      {values.map((value) => (
+        <Pressable key={value} style={[styles.segment, selected === value && styles.segmentActive]} onPress={() => onSelect(value)}>
+          <Text style={[styles.segmentText, selected === value && styles.segmentTextActive]} numberOfLines={1}>{value.replace('_', ' ')}</Text>
+        </Pressable>
+      ))}
+    </View>
+  );
+}
+
+function PrimaryButton({ icon, label, onPress }: { icon: keyof typeof Ionicons.glyphMap; label: string; onPress: () => void }) {
+  return (
+    <Pressable style={styles.primaryButton} onPress={onPress}>
+      <Ionicons name={icon} size={20} color="#f7f6f0" />
+      <Text style={styles.primaryButtonText}>{label}</Text>
+    </Pressable>
+  );
+}
+
+function SmallButton({ icon, label, onPress }: { icon: keyof typeof Ionicons.glyphMap; label: string; onPress: () => void }) {
+  return (
+    <Pressable style={styles.smallButton} onPress={onPress}>
+      <Ionicons name={icon} size={16} color="#17403b" />
+      <Text style={styles.smallButtonText}>{label}</Text>
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: '#f7f6f0' },
+  header: { paddingHorizontal: 20, paddingTop: 18, paddingBottom: 14, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  title: { fontSize: 28, fontWeight: '800', color: '#17403b' },
+  subtitle: { color: '#6f746d', marginTop: 2 },
+  iconButton: { width: 44, height: 44, borderRadius: 8, borderWidth: 1, borderColor: '#d8d5c9', alignItems: 'center', justifyContent: 'center' },
+  content: { flex: 1 },
+  stack: { padding: 16, gap: 14 },
+  panel: { backgroundColor: '#ffffff', borderRadius: 8, padding: 16, borderWidth: 1, borderColor: '#e3dfd2', gap: 12 },
+  panelTitle: { fontSize: 18, fontWeight: '800', color: '#17403b' },
+  field: { gap: 6 },
+  label: { color: '#4e5c57', fontWeight: '700' },
+  input: { minHeight: 46, borderRadius: 8, borderWidth: 1, borderColor: '#d8d5c9', paddingHorizontal: 12, backgroundColor: '#fbfaf5', color: '#182c2a' },
+  textArea: { minHeight: 110, paddingTop: 12, textAlignVertical: 'top' },
+  segments: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  segment: { minHeight: 36, borderRadius: 8, borderWidth: 1, borderColor: '#d8d5c9', paddingHorizontal: 10, alignItems: 'center', justifyContent: 'center', maxWidth: '48%' },
+  segmentActive: { backgroundColor: '#17403b', borderColor: '#17403b' },
+  segmentText: { color: '#17403b', fontSize: 12, fontWeight: '700' },
+  segmentTextActive: { color: '#f7f6f0' },
+  primaryButton: { minHeight: 48, borderRadius: 8, backgroundColor: '#17403b', alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 8 },
+  primaryButtonText: { color: '#f7f6f0', fontWeight: '800' },
+  successBox: { backgroundColor: '#eef5ef', borderRadius: 8, padding: 14, gap: 4 },
+  successTitle: { color: '#17403b', fontSize: 17, fontWeight: '800' },
+  muted: { color: '#6f746d' },
+  body: { color: '#253835', marginTop: 10, lineHeight: 20 },
+  needCard: { backgroundColor: '#ffffff', borderRadius: 8, borderWidth: 1, borderColor: '#e3dfd2', padding: 14 },
+  rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
+  needTitle: { color: '#17403b', fontWeight: '800', fontSize: 16, flex: 1 },
+  status: { color: '#8b4b13', fontWeight: '800', fontSize: 12 },
+  actions: { flexDirection: 'row', gap: 8, marginTop: 12 },
+  smallButton: { height: 36, borderRadius: 8, borderWidth: 1, borderColor: '#cfd7cf', paddingHorizontal: 10, flexDirection: 'row', alignItems: 'center', gap: 6 },
+  smallButtonText: { color: '#17403b', fontWeight: '800', fontSize: 12 },
+  matchRow: { marginTop: 10, paddingTop: 10, borderTopWidth: 1, borderTopColor: '#eee9dc' },
+  matchName: { color: '#17403b', fontWeight: '800' },
+  empty: { color: '#6f746d', textAlign: 'center', marginTop: 40 },
+  statsGrid: { padding: 16, flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
+  statTile: { width: '47%', minHeight: 104, backgroundColor: '#ffffff', borderRadius: 8, borderWidth: 1, borderColor: '#e3dfd2', alignItems: 'center', justifyContent: 'center' },
+  statValue: { color: '#17403b', fontSize: 32, fontWeight: '900' },
+  tabBar: { flexDirection: 'row', padding: 10, gap: 8, borderTopWidth: 1, borderTopColor: '#e3dfd2', backgroundColor: '#fffdf8' },
+  tab: { flex: 1, minHeight: 48, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
+  tabActive: { backgroundColor: '#17403b' },
+  tabText: { color: '#17403b', fontSize: 11, fontWeight: '800', marginTop: 2 },
+  tabTextActive: { color: '#f7f6f0' }
+});

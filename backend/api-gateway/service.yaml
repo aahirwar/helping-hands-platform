@@ -1,0 +1,19 @@
+service: api-gateway
+layer: security
+responsibilities:
+  - Route external access channels to backend services.
+  - Enforce authentication and authorization.
+  - Apply rate limits, request validation, encryption, and audit logging.
+depends_on:
+  - user-service
+  - need-management-service
+  - verification-service
+  - matching-engine
+  - notification-service
+initial_endpoints:
+  - /api/v1/users
+  - /api/v1/needs
+  - /api/v1/needs/{needId}/verify
+  - /api/v1/needs/{needId}/matches
+  - /api/v1/commitments
+  - /api/v1/impact/summary

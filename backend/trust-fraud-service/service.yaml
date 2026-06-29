@@ -1,0 +1,11 @@
+service: trust-fraud-service
+layer: verification-trust
+responsibilities:
+  - Maintain trust score and confidence level.
+  - Detect duplicate requests, suspicious documents, and abnormal transaction patterns.
+  - Raise risk signals for verification and admin review.
+data_owned:
+  - trust_scores
+  - fraud_signals
+events_published:
+  - FraudSignalRaised

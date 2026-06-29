@@ -1,0 +1,10 @@
+service: matching-engine
+layer: matching-communication
+responsibilities:
+  - Rank helpers by location, need type, urgency, skill, availability, trust, past impact, and budget.
+  - Produce explainable score breakdowns for manual review.
+  - Avoid repeatedly overloading the same helpers.
+data_owned:
+  - match_recommendations
+events_published:
+  - MatchGenerated
