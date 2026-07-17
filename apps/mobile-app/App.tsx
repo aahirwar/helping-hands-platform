@@ -64,13 +64,21 @@ export default function App() {
       </View>
 
       <View style={styles.content}>
-        {activeTab === 'home' && <HomeScreen currentUser={currentUser} onUserCreated={setCurrentUser} />}
+        {activeTab === 'home' && <HomeScreen currentUser={currentUser} onUserChanged={setCurrentUser} onLogout={() => setCurrentUser(null)} />}
         {activeTab === 'request' && <RequestScreen currentUser={currentUser} onCreated={(need) => {
           setNeeds((items) => [need, ...items]);
           setActiveTab('needs');
         }} />}
         {activeTab === 'needs' && <NeedsScreen needs={needs} matches={matches} onVerify={async (needId) => {
-          await api.verifyNeed(needId);
+          if (!currentUser) {
+            Alert.alert('Create a verifier profile first');
+            return;
+          }
+          if (currentUser.role !== 'VERIFIER') {
+            Alert.alert('Switch to a verifier profile first');
+            return;
+          }
+          await api.verifyNeed(needId, currentUser.id);
           await refresh();
         }} onMatch={async (needId) => {
           const nextMatches = await api.matchHelpers(needId);
@@ -91,43 +99,92 @@ export default function App() {
   );
 }
 
-function HomeScreen({ currentUser, onUserCreated }: { currentUser: UserProfile | null; onUserCreated: (user: UserProfile) => void }) {
+function HomeScreen({ currentUser, onUserChanged, onLogout }: {
+  currentUser: UserProfile | null;
+  onUserChanged: (user: UserProfile) => void;
+  onLogout: () => void;
+}) {
+  const [mode, setMode] = useState<'login' | 'register'>('login');
   const [role, setRole] = useState<Role>('BENEFICIARY');
   const [displayName, setDisplayName] = useState('Asha Kumar');
   const [phone, setPhone] = useState('+919876543210');
   const [locality, setLocality] = useState('Indiranagar');
+  const [submitting, setSubmitting] = useState(false);
 
-  async function submit() {
+  async function login() {
+    const normalizedPhone = phone.trim();
+    if (!normalizedPhone) {
+      Alert.alert('Enter your phone number');
+      return;
+    }
+    setSubmitting(true);
+    try {
+      const users = await api.listUsers();
+      const user = users.find((item) => item.phone.trim() === normalizedPhone);
+      if (!user) {
+        Alert.alert('Profile not found', 'Register this phone number first.');
+        return;
+      }
+      onUserChanged(user);
+    } catch (error) {
+      Alert.alert('Login failed', error instanceof Error ? error.message : 'Try again.');
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function register() {
+    if (!displayName.trim() || !phone.trim() || !locality.trim()) {
+      Alert.alert('Complete the registration form');
+      return;
+    }
+    setSubmitting(true);
     try {
       const user = await api.createUser({
         role,
-        displayName,
-        phone,
-        locality,
+        displayName: displayName.trim(),
+        phone: phone.trim(),
+        locality: locality.trim(),
         helpAreas: role === 'HELPER' ? ['MEDICAL', 'FOOD_SHELTER'] : []
       });
-      onUserCreated(user);
+      onUserChanged(user);
     } catch (error) {
       Alert.alert('Registration failed', error instanceof Error ? error.message : 'Try again.');
+    } finally {
+      setSubmitting(false);
     }
   }
 
   return (
     <ScrollView contentContainerStyle={styles.stack}>
-      <Panel title="Field Profile">
+      <Panel title="User Profile">
         {currentUser ? (
-          <View style={styles.successBox}>
-            <Text style={styles.successTitle}>{currentUser.displayName}</Text>
-            <Text style={styles.muted}>{currentUser.role} in {currentUser.locality}</Text>
-            <Text style={styles.muted}>Trust score {currentUser.trustScore}</Text>
-          </View>
+          <>
+            <View style={styles.successBox}>
+              <Text style={styles.successTitle}>{currentUser.displayName}</Text>
+              <Text style={styles.muted}>{currentUser.role} in {currentUser.locality}</Text>
+              <Text style={styles.muted}>{currentUser.phone}</Text>
+              <Text style={styles.muted}>Trust score {currentUser.trustScore}</Text>
+            </View>
+            <SecondaryButton icon="log-out-outline" label="Logout" onPress={onLogout} />
+          </>
         ) : (
           <>
-            <SegmentedControl values={['BENEFICIARY', 'HELPER', 'VERIFIER']} selected={role} onSelect={(value) => setRole(value as Role)} />
-            <Field label="Name" value={displayName} onChangeText={setDisplayName} />
+            <SegmentedControl values={['login', 'register']} selected={mode} onSelect={(value) => setMode(value as 'login' | 'register')} />
             <Field label="Phone" value={phone} onChangeText={setPhone} keyboardType="phone-pad" />
-            <Field label="Locality" value={locality} onChangeText={setLocality} />
-            <PrimaryButton icon="person-add-outline" label="Create profile" onPress={submit} />
+            {mode === 'register' && (
+              <>
+                <SegmentedControl values={['BENEFICIARY', 'HELPER', 'VERIFIER']} selected={role} onSelect={(value) => setRole(value as Role)} />
+                <Field label="Name" value={displayName} onChangeText={setDisplayName} />
+                <Field label="Locality" value={locality} onChangeText={setLocality} />
+              </>
+            )}
+            <PrimaryButton
+              icon={mode === 'login' ? 'log-in-outline' : 'person-add-outline'}
+              label={submitting ? 'Please wait' : mode === 'login' ? 'Login' : 'Register'}
+              onPress={mode === 'login' ? login : register}
+              disabled={submitting}
+            />
           </>
         )}
       </Panel>
@@ -267,11 +324,25 @@ function SegmentedControl({ values, selected, onSelect }: { values: string[]; se
   );
 }
 
-function PrimaryButton({ icon, label, onPress }: { icon: keyof typeof Ionicons.glyphMap; label: string; onPress: () => void }) {
+function PrimaryButton({ icon, label, onPress, disabled }: {
+  icon: keyof typeof Ionicons.glyphMap;
+  label: string;
+  onPress: () => void;
+  disabled?: boolean;
+}) {
   return (
-    <Pressable style={styles.primaryButton} onPress={onPress}>
+    <Pressable style={[styles.primaryButton, disabled && styles.buttonDisabled]} onPress={onPress} disabled={disabled}>
       <Ionicons name={icon} size={20} color="#f7f6f0" />
       <Text style={styles.primaryButtonText}>{label}</Text>
+    </Pressable>
+  );
+}
+
+function SecondaryButton({ icon, label, onPress }: { icon: keyof typeof Ionicons.glyphMap; label: string; onPress: () => void }) {
+  return (
+    <Pressable style={styles.secondaryButton} onPress={onPress}>
+      <Ionicons name={icon} size={20} color="#17403b" />
+      <Text style={styles.secondaryButtonText}>{label}</Text>
     </Pressable>
   );
 }
@@ -305,7 +376,10 @@ const styles = StyleSheet.create({
   segmentText: { color: '#17403b', fontSize: 12, fontWeight: '700' },
   segmentTextActive: { color: '#f7f6f0' },
   primaryButton: { minHeight: 48, borderRadius: 8, backgroundColor: '#17403b', alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 8 },
+  buttonDisabled: { opacity: 0.65 },
   primaryButtonText: { color: '#f7f6f0', fontWeight: '800' },
+  secondaryButton: { minHeight: 48, borderRadius: 8, borderWidth: 1, borderColor: '#cfd7cf', alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 8 },
+  secondaryButtonText: { color: '#17403b', fontWeight: '800' },
   successBox: { backgroundColor: '#eef5ef', borderRadius: 8, padding: 14, gap: 4 },
   successTitle: { color: '#17403b', fontSize: 17, fontWeight: '800' },
   muted: { color: '#6f746d' },

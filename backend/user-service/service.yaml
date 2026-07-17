@@ -3,10 +3,27 @@ layer: core-services
 responsibilities:
   - Profile management for helpers, beneficiaries, verifiers, admins, and organizations.
   - Roles and permissions.
-  - Helper service areas, skills, availability, and impact history.
+  - Registration, onboarding, identity/KYC intake, consent, sessions, address/geo profile, audit logs, and admin review actions.
+  - Helper service areas, skills, availability, trust inputs, and impact history.
 data_owned:
   - users
-  - helper_profiles
-  - beneficiary_profiles
+  - user_preferences
+  - user_addresses
+  - kyc_documents
+  - trust_signals
+  - user_activity_logs
+  - user_domain_events
+  - user_sessions
+  - admin_review_actions
 events_published:
   - UserRegistered
+  - UserProfileUpdated
+  - UserRoleChanged
+  - UserConsentUpdated
+  - UserAddressUpdated
+  - KycVerificationRequested
+  - KycStatusChanged
+  - TrustSignalRecorded
+  - OtpRequested
+  - SessionVerificationChanged
+  - AdminReviewActionRecorded

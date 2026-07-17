@@ -27,6 +27,18 @@ paths:
       responses:
         '201':
           description: User registered.
+    get:
+      tags: [Users]
+      summary: List registered user profiles.
+      responses:
+        '200':
+          description: User profiles returned.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/UserProfile'
   /api/v1/needs:
     post:
       tags: [Needs]
@@ -52,6 +64,12 @@ paths:
       summary: Start or update verification for a need request.
       parameters:
         - $ref: '#/components/parameters/NeedId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VerificationRequest'
       responses:
         '202':
           description: Verification accepted.
@@ -100,6 +118,33 @@ components:
       schema:
         type: string
   schemas:
+    UserProfile:
+      type: object
+      required: [id, role, displayName, phone, locality, helpAreas, trustScore, createdAt]
+      properties:
+        id:
+          type: string
+        role:
+          type: string
+          enum: [HELPER, BENEFICIARY, VERIFIER, ORGANIZATION, ADMIN]
+        displayName:
+          type: string
+        phone:
+          type: string
+        email:
+          type: string
+          format: email
+        locality:
+          type: string
+        helpAreas:
+          type: array
+          items:
+            type: string
+        trustScore:
+          type: integer
+        createdAt:
+          type: string
+          format: date-time
     CreateUserRequest:
       type: object
       required: [role, displayName, phone, locality]
@@ -140,3 +185,14 @@ components:
           type: array
           items:
             type: string
+    VerificationRequest:
+      type: object
+      required: [status, reviewerId]
+      properties:
+        status:
+          type: string
+          enum: [IN_REVIEW, APPROVED, REJECTED]
+        reviewerId:
+          type: string
+        notes:
+          type: string

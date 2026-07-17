@@ -66,6 +66,7 @@ export const api = {
     locality: string;
     helpAreas?: string[];
   }) => request<UserProfile>('/api/v1/users', { method: 'POST', body: JSON.stringify(body) }),
+  listUsers: () => request<UserProfile[]>('/api/v1/users'),
   listNeeds: () => request<NeedRequest[]>('/api/v1/needs'),
   createNeed: (body: {
     beneficiaryId: string;
@@ -75,9 +76,9 @@ export const api = {
     locality: string;
     documents?: string[];
   }) => request<NeedRequest>('/api/v1/needs', { method: 'POST', body: JSON.stringify(body) }),
-  verifyNeed: (needId: string) => request(`/api/v1/needs/${needId}/verify`, {
+  verifyNeed: (needId: string, reviewerId: string) => request(`/api/v1/needs/${needId}/verify`, {
     method: 'POST',
-    body: JSON.stringify({ status: 'APPROVED', notes: 'Field verified' })
+    body: JSON.stringify({ status: 'APPROVED', reviewerId, notes: 'Field verified' })
   }),
   matchHelpers: (needId: string) => request<HelperMatch[]>(`/api/v1/needs/${needId}/matches`, { method: 'POST' }),
   impactSummary: () => request<ImpactSummary>('/api/v1/impact/summary')

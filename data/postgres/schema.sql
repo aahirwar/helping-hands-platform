@@ -5,9 +5,12 @@ CREATE TABLE IF NOT EXISTS users (
     phone VARCHAR(32) NOT NULL UNIQUE,
     email VARCHAR(255),
     locality VARCHAR(160) NOT NULL,
+    help_areas TEXT[] NOT NULL DEFAULT '{}',
     trust_score INTEGER NOT NULL DEFAULT 0,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
+
+ALTER TABLE users ADD COLUMN IF NOT EXISTS help_areas TEXT[] NOT NULL DEFAULT '{}';
 
 CREATE TABLE IF NOT EXISTS need_requests (
     id UUID PRIMARY KEY,
@@ -17,8 +20,11 @@ CREATE TABLE IF NOT EXISTS need_requests (
     urgency VARCHAR(32) NOT NULL,
     locality VARCHAR(160) NOT NULL,
     status VARCHAR(32) NOT NULL,
+    documents TEXT[] NOT NULL DEFAULT '{}',
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
+
+ALTER TABLE need_requests ADD COLUMN IF NOT EXISTS documents TEXT[] NOT NULL DEFAULT '{}';
 
 CREATE TABLE IF NOT EXISTS verification_cases (
     id UUID PRIMARY KEY,

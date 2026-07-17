@@ -6,6 +6,7 @@ import jakarta.validation.constraints.NotNull;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.http.HttpStatus;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.CrossOrigin;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -22,7 +23,6 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
 
 @SpringBootApplication
 public class ApiGatewayApplication {
@@ -35,11 +35,11 @@ public class ApiGatewayApplication {
 @RestController
 @RequestMapping("/api/v1")
 class PlatformController {
-    private final Map<UUID, UserProfile> users = new ConcurrentHashMap<>();
-    private final Map<UUID, NeedRequest> needs = new ConcurrentHashMap<>();
-    private final Map<UUID, VerificationCase> verifications = new ConcurrentHashMap<>();
-    private final Map<UUID, Commitment> commitments = new ConcurrentHashMap<>();
-    private final Map<UUID, FulfillmentRecord> fulfillments = new ConcurrentHashMap<>();
+    private final PlatformRepository repository;
+
+    PlatformController(PlatformRepository repository) {
+        this.repository = repository;
+    }
 
     @GetMapping("/health")
     Map<String, String> health() {
@@ -61,23 +61,19 @@ class PlatformController {
                 request.role() == Role.HELPER || request.role() == Role.ORGANIZATION ? 50 : 0,
                 Instant.now()
         );
-        users.put(id, user);
-        System.out.println("Created user with id " + id + " Name: "+request.displayName());
+        repository.createUser(user);
         return user;
     }
 
     @GetMapping("/users")
     List<UserProfile> listUsers() {
-        return users.values().stream()
-                .sorted(Comparator.comparing(UserProfile::createdAt).reversed())
-                .toList();
+        return repository.listUsers();
     }
 
     @PostMapping("/needs")
     @ResponseStatus(HttpStatus.CREATED)
     NeedRequest createNeed(@Valid @RequestBody CreateNeedRequest request) {
-        UserProfile beneficiary = users.get(request.beneficiaryId());
-        if (beneficiary == null) {
+        if (!repository.userExists(request.beneficiaryId())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown beneficiaryId");
         }
         UUID id = UUID.randomUUID();
@@ -92,23 +88,20 @@ class PlatformController {
                 request.documents() == null ? List.of() : List.copyOf(request.documents()),
                 Instant.now()
         );
-        needs.put(id, need);
+        repository.createNeed(need);
         return need;
     }
 
     @GetMapping("/needs")
     List<NeedRequest> listNeeds() {
-        return needs.values().stream()
-                .sorted(Comparator.comparing(NeedRequest::createdAt).reversed())
-                .toList();
+        return repository.listNeeds();
     }
 
     @PostMapping("/needs/{needId}/verify")
     @ResponseStatus(HttpStatus.ACCEPTED)
+    @Transactional
     VerificationCase verifyNeed(@PathVariable("needId") UUID needId, @Valid @RequestBody(required = false) VerificationRequest request) {
-        System.out.println("Verifying request for needId: " + needId);
-        NeedRequest need = needs.get(needId);
-        if (need == null) {
+        if (repository.findNeed(needId).isEmpty()) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Need not found");
         }
         VerificationStatus status = request == null || request.status() == null ? VerificationStatus.IN_REVIEW : request.status();
@@ -121,19 +114,16 @@ class PlatformController {
                 request == null ? null : request.notes(),
                 Instant.now()
         );
-        verifications.put(verificationCase.id(), verificationCase);
-        needs.put(needId, need.withStatus(status == VerificationStatus.APPROVED ? NeedStatus.VERIFIED : NeedStatus.UNDER_REVIEW));
+        repository.createVerificationCase(verificationCase);
+        repository.updateNeedStatus(needId, status == VerificationStatus.APPROVED ? NeedStatus.VERIFIED : NeedStatus.UNDER_REVIEW);
         return verificationCase;
     }
 
     @PostMapping("/needs/{needId}/matches")
     List<HelperMatch> matchHelpers(@PathVariable("needId") UUID needId) {
-        NeedRequest need = needs.get(needId);
-        if (need == null) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Need not found");
-        }
-        return users.values().stream()
-                .filter(user -> user.role() == Role.HELPER || user.role() == Role.ORGANIZATION)
+        NeedRequest need = repository.findNeed(needId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Need not found"));
+        return repository.listHelpers().stream()
                 .map(user -> new HelperMatch(user.id(), user.displayName(), score(user, need), reason(user, need)))
                 .sorted(Comparator.comparingInt(HelperMatch::score).reversed())
                 .limit(10)
@@ -142,27 +132,27 @@ class PlatformController {
 
     @PostMapping("/commitments")
     @ResponseStatus(HttpStatus.CREATED)
+    @Transactional
     Commitment createCommitment(@Valid @RequestBody CreateCommitmentRequest request) {
-        if (!needs.containsKey(request.needId())) {
+        if (!repository.needExists(request.needId())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown needId");
         }
-        if (!users.containsKey(request.helperId())) {
+        if (!repository.userExists(request.helperId())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown helperId");
         }
         Commitment commitment = new Commitment(UUID.randomUUID(), request.needId(), request.helperId(), request.commitmentType(), CommitmentStatus.ACTIVE, Instant.now());
-        commitments.put(commitment.id(), commitment);
+        repository.createCommitment(commitment);
         FulfillmentRecord fulfillment = new FulfillmentRecord(UUID.randomUUID(), commitment.id(), null, false, FulfillmentStatus.IN_PROGRESS, null);
-        fulfillments.put(fulfillment.id(), fulfillment);
-        needs.computeIfPresent(request.needId(), (id, need) -> need.withStatus(NeedStatus.MATCHED));
+        repository.createFulfillment(fulfillment);
+        repository.updateNeedStatus(request.needId(), NeedStatus.MATCHED);
         return commitment;
     }
 
     @PostMapping("/fulfillments/{fulfillmentId}/confirm")
+    @Transactional
     FulfillmentRecord confirmFulfillment(@PathVariable("fulfillmentId") UUID fulfillmentId, @Valid @RequestBody(required = false) ConfirmFulfillmentRequest request) {
-        FulfillmentRecord current = fulfillments.get(fulfillmentId);
-        if (current == null) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Fulfillment not found");
-        }
+        FulfillmentRecord current = repository.findFulfillment(fulfillmentId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Fulfillment not found"));
         FulfillmentRecord updated = new FulfillmentRecord(
                 current.id(),
                 current.commitmentId(),
@@ -171,19 +161,15 @@ class PlatformController {
                 FulfillmentStatus.CONFIRMED,
                 Instant.now()
         );
-        fulfillments.put(updated.id(), updated);
-        Commitment commitment = commitments.get(updated.commitmentId());
-        if (commitment != null) {
-            needs.computeIfPresent(commitment.needId(), (id, need) -> need.withStatus(NeedStatus.CLOSED));
-        }
+        repository.updateFulfillment(updated);
+        repository.findCommitment(updated.commitmentId())
+                .ifPresent(commitment -> repository.updateNeedStatus(commitment.needId(), NeedStatus.CLOSED));
         return updated;
     }
 
     @GetMapping("/impact/summary")
     ImpactSummary impactSummary() {
-        long closed = needs.values().stream().filter(need -> need.status() == NeedStatus.CLOSED).count();
-        long verified = needs.values().stream().filter(need -> need.status() == NeedStatus.VERIFIED || need.status() == NeedStatus.MATCHED || need.status() == NeedStatus.CLOSED).count();
-        return new ImpactSummary(users.size(), needs.size(), verified, commitments.size(), closed);
+        return repository.impactSummary();
     }
 
     private int score(UserProfile user, NeedRequest need) {
