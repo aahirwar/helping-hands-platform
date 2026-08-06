@@ -17,6 +17,7 @@ import { api, HelperMatch, ImpactSummary, NeedCategory, NeedRequest, Role, Urgen
 
 const categories: NeedCategory[] = ['MEDICAL', 'FOOD_SHELTER', 'EDUCATION', 'LEGAL', 'LIVELIHOOD'];
 const urgencies: Urgency[] = ['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'];
+const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export default function App() {
   const [activeTab, setActiveTab] = useState<'home' | 'request' | 'needs' | 'impact'>('home');
@@ -108,8 +109,14 @@ function HomeScreen({ currentUser, onUserChanged, onLogout }: {
   const [role, setRole] = useState<Role>('BENEFICIARY');
   const [displayName, setDisplayName] = useState('Asha Kumar');
   const [phone, setPhone] = useState('+919876543210');
+  const [email, setEmail] = useState('asha@example.com');
   const [locality, setLocality] = useState('Indiranagar');
   const [submitting, setSubmitting] = useState(false);
+
+  async function reloadUser(userId: string) {
+    const summary = await api.getUser(userId);
+    onUserChanged(summary.profile);
+  }
 
   async function login() {
     const normalizedPhone = phone.trim();
@@ -134,8 +141,13 @@ function HomeScreen({ currentUser, onUserChanged, onLogout }: {
   }
 
   async function register() {
-    if (!displayName.trim() || !phone.trim() || !locality.trim()) {
+    const normalizedEmail = email.trim().toLowerCase();
+    if (!displayName.trim() || !phone.trim() || !normalizedEmail || !locality.trim()) {
       Alert.alert('Complete the registration form');
+      return;
+    }
+    if (!emailPattern.test(normalizedEmail)) {
+      Alert.alert('Enter a valid email address');
       return;
     }
     setSubmitting(true);
@@ -144,12 +156,76 @@ function HomeScreen({ currentUser, onUserChanged, onLogout }: {
         role,
         displayName: displayName.trim(),
         phone: phone.trim(),
+        email: normalizedEmail,
         locality: locality.trim(),
-        helpAreas: role === 'HELPER' ? ['MEDICAL', 'FOOD_SHELTER'] : []
+        helpAreas: role === 'HELPER' ? ['MEDICAL', 'FOOD_SHELTER'] : [],
+        preferences: {
+          preferredLanguage: 'en',
+          notificationChannels: ['SMS', 'PUSH'],
+          consentShareProfile: role !== 'BENEFICIARY',
+          consentContact: true,
+          consentDataProcessing: true
+        }
       });
       onUserChanged(user);
     } catch (error) {
       Alert.alert('Registration failed', error instanceof Error ? error.message : 'Try again.');
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function requestOtp() {
+    if (!currentUser) {
+      return;
+    }
+    setSubmitting(true);
+    try {
+      await api.createSession({ userId: currentUser.id, channel: 'SMS', subject: currentUser.phone });
+      Alert.alert('OTP requested', 'The gateway forwarded the session request to the user service.');
+    } catch (error) {
+      Alert.alert('OTP request failed', error instanceof Error ? error.message : 'Try again.');
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function shareConsent() {
+    if (!currentUser) {
+      return;
+    }
+    setSubmitting(true);
+    try {
+      await api.updatePreferences(currentUser.id, {
+        preferredLanguage: 'en',
+        notificationChannels: ['SMS', 'PUSH'],
+        consentShareProfile: true,
+        consentContact: true,
+        consentDataProcessing: true
+      });
+      await reloadUser(currentUser.id);
+      Alert.alert('Consent updated');
+    } catch (error) {
+      Alert.alert('Consent update failed', error instanceof Error ? error.message : 'Try again.');
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function submitKyc() {
+    if (!currentUser) {
+      return;
+    }
+    setSubmitting(true);
+    try {
+      await api.submitKycDocument(currentUser.id, {
+        documentType: 'MOBILE',
+        documentUri: `mobile://${currentUser.phone}`
+      });
+      await reloadUser(currentUser.id);
+      Alert.alert('KYC submitted', 'The user service marked the profile as in review.');
+    } catch (error) {
+      Alert.alert('KYC submission failed', error instanceof Error ? error.message : 'Try again.');
     } finally {
       setSubmitting(false);
     }
@@ -164,7 +240,15 @@ function HomeScreen({ currentUser, onUserChanged, onLogout }: {
               <Text style={styles.successTitle}>{currentUser.displayName}</Text>
               <Text style={styles.muted}>{currentUser.role} in {currentUser.locality}</Text>
               <Text style={styles.muted}>{currentUser.phone}</Text>
+              {currentUser.email && <Text style={styles.muted}>{currentUser.email}</Text>}
               <Text style={styles.muted}>Trust score {currentUser.trustScore}</Text>
+              {currentUser.onboardingStatus && <Text style={styles.muted}>Onboarding {currentUser.onboardingStatus.replace('_', ' ')}</Text>}
+              {currentUser.kycStatus && <Text style={styles.muted}>KYC {currentUser.kycStatus.replace('_', ' ')}</Text>}
+            </View>
+            <View style={styles.actions}>
+              <SmallButton icon="chatbubble-ellipses-outline" label="OTP" onPress={requestOtp} />
+              <SmallButton icon="shield-checkmark-outline" label="KYC" onPress={submitKyc} />
+              <SmallButton icon="checkmark-done-outline" label="Consent" onPress={shareConsent} />
             </View>
             <SecondaryButton icon="log-out-outline" label="Logout" onPress={onLogout} />
           </>
@@ -176,6 +260,7 @@ function HomeScreen({ currentUser, onUserChanged, onLogout }: {
               <>
                 <SegmentedControl values={['BENEFICIARY', 'HELPER', 'VERIFIER']} selected={role} onSelect={(value) => setRole(value as Role)} />
                 <Field label="Name" value={displayName} onChangeText={setDisplayName} />
+                <Field label="Email" value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" />
                 <Field label="Locality" value={locality} onChangeText={setLocality} />
               </>
             )}
@@ -297,7 +382,14 @@ function Panel({ title, children }: { title: string; children: React.ReactNode }
   );
 }
 
-function Field(props: { label: string; value: string; onChangeText: (value: string) => void; multiline?: boolean; keyboardType?: 'default' | 'phone-pad' }) {
+function Field(props: {
+  label: string;
+  value: string;
+  onChangeText: (value: string) => void;
+  multiline?: boolean;
+  keyboardType?: 'default' | 'phone-pad' | 'email-address';
+  autoCapitalize?: 'none' | 'sentences' | 'words' | 'characters';
+}) {
   return (
     <View style={styles.field}>
       <Text style={styles.label}>{props.label}</Text>
@@ -307,6 +399,7 @@ function Field(props: { label: string; value: string; onChangeText: (value: stri
         onChangeText={props.onChangeText}
         multiline={props.multiline}
         keyboardType={props.keyboardType ?? 'default'}
+        autoCapitalize={props.autoCapitalize}
       />
     </View>
   );

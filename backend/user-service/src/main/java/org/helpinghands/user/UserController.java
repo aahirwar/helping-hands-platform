@@ -1,6 +1,8 @@
 package org.helpinghands.user;
 
 import jakarta.validation.Valid;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.CrossOrigin;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -21,6 +23,7 @@ import java.util.UUID;
 @RestController
 @RequestMapping("/api/v1")
 class UserController {
+    private static final Logger log = LoggerFactory.getLogger(UserController.class);
     private final UserService service;
 
     UserController(UserService service) {
@@ -44,55 +47,56 @@ class UserController {
     }
 
     @GetMapping("/users/{userId}")
-    UserSummary getUser(@PathVariable UUID userId) {
+    UserSummary getUser(@PathVariable("userId") UUID userId) {
         return service.getUser(userId);
     }
 
     @PatchMapping("/users/{userId}/profile")
-    UserProfile updateProfile(@PathVariable UUID userId, @Valid @RequestBody UpdateProfileRequest request) {
+    UserProfile updateProfile(@PathVariable("userId") UUID userId, @Valid @RequestBody UpdateProfileRequest request) {
         return service.updateProfile(userId, request);
     }
 
     @PutMapping("/users/{userId}/role")
-    UserProfile updateRole(@PathVariable UUID userId, @Valid @RequestBody UpdateRoleRequest request) {
+    UserProfile updateRole(@PathVariable("userId") UUID userId, @Valid @RequestBody UpdateRoleRequest request) {
         return service.updateRole(userId, request);
     }
 
     @PutMapping("/users/{userId}/preferences")
-    Preferences updatePreferences(@PathVariable UUID userId, @Valid @RequestBody PreferencesRequest request) {
+    Preferences updatePreferences(@PathVariable("userId") UUID userId, @Valid @RequestBody PreferencesRequest request) {
         return service.updatePreferences(userId, request);
     }
 
     @PutMapping("/users/{userId}/address")
-    Address updateAddress(@PathVariable UUID userId, @Valid @RequestBody AddressRequest request) {
+    Address updateAddress(@PathVariable("userId") UUID userId, @Valid @RequestBody AddressRequest request) {
         return service.updateAddress(userId, request);
     }
 
     @PostMapping("/users/{userId}/kyc-documents")
     @ResponseStatus(HttpStatus.CREATED)
-    KycDocument submitKycDocument(@PathVariable UUID userId, @Valid @RequestBody SubmitKycDocumentRequest request) {
+    KycDocument submitKycDocument(@PathVariable("userId") UUID userId, @Valid @RequestBody SubmitKycDocumentRequest request) {
         return service.submitKycDocument(userId, request);
     }
 
     @PatchMapping("/kyc-documents/{documentId}/review")
-    KycDocument reviewKycDocument(@PathVariable UUID documentId, @Valid @RequestBody ReviewKycRequest request) {
+    KycDocument reviewKycDocument(@PathVariable("documentId") UUID documentId, @Valid @RequestBody ReviewKycRequest request) {
         return service.reviewKycDocument(documentId, request);
     }
 
     @PostMapping("/users/{userId}/trust-signals")
     @ResponseStatus(HttpStatus.CREATED)
-    TrustSignal addTrustSignal(@PathVariable UUID userId, @Valid @RequestBody TrustSignalRequest request) {
+    TrustSignal addTrustSignal(@PathVariable("userId") UUID userId, @Valid @RequestBody TrustSignalRequest request) {
         return service.addTrustSignal(userId, request);
     }
 
     @GetMapping("/users/{userId}/activity")
-    List<ActivityLog> listActivity(@PathVariable UUID userId) {
+    List<ActivityLog> listActivity(@PathVariable("userId") UUID userId) {
         return service.listActivity(userId);
     }
 
     @PostMapping("/auth/sessions")
     @ResponseStatus(HttpStatus.CREATED)
     UserSession createSession(@Valid @RequestBody CreateSessionRequest request) {
+        log.info("Create session {}", request);
         return service.createSession(request);
     }
 

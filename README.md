@@ -94,7 +94,7 @@ This starts:
 Apply the starter database schema:
 
 ```bash
-psql postgresql://helping_hands:change-me@localhost:5432/helping_hands -f ../../data/postgres/schema.sql
+psql postgresql://helping_hands:admin@localhost:5432/helping_hands -f ../../data/postgres/schema.sql
 ```
 
 ## API Contract
@@ -131,4 +131,3 @@ The first domain events are documented in [shared/domain-events/events.md](share
 - Keep fraud signals explainable for manual review.
 - Use short-lived tokens for sessions, upload URLs, and OTP flows.
 - Treat beneficiary identity and need details as sensitive data.
-

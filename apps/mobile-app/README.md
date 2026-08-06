@@ -55,22 +55,22 @@ Then choose the target from the Expo terminal UI.
 
 ## API URL
 
-The app reads `EXPO_PUBLIC_API_BASE_URL` and defaults to `http://localhost:8080`.
+The app reads `EXPO_PUBLIC_API_BASE_URL` and defaults to `http://localhost:8180`.
 
 Use the right URL for the device running the app:
 
-- iOS simulator: `http://localhost:8080`
-- Android emulator: `http://10.0.2.2:8080`
-- Physical device: `http://<your-computer-lan-ip>:8080`
+- iOS simulator: `http://localhost:8180`
+- Android emulator: `http://10.0.2.2:8180`
+- Physical device: `http://<your-computer-lan-ip>:8180`
 
 Examples:
 
 ```bash
-EXPO_PUBLIC_API_BASE_URL=http://10.0.2.2:8080 npm run android
+EXPO_PUBLIC_API_BASE_URL=http://10.0.2.2:8180 npm run android
 ```
 
 ```bash
-EXPO_PUBLIC_API_BASE_URL=http://192.168.1.25:8080 npm start
+EXPO_PUBLIC_API_BASE_URL=http://192.168.1.25:8180 npm start
 ```
 
 For a physical device, make sure the phone and computer are on the same network and that the API gateway accepts connections from the LAN.

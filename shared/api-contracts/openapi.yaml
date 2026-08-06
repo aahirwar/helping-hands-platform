@@ -4,7 +4,7 @@ info:
   version: 0.1.0
   description: Initial API contract for connecting helpers, beneficiaries, and verifiers.
 servers:
-  - url: http://localhost:8080
+  - url: http://localhost:8180
     description: Local API gateway
 tags:
   - name: Users

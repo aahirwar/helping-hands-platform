@@ -1,20 +1,31 @@
 package org.helpinghands.gateway;
 
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import com.fasterxml.jackson.databind.JsonNode;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.CrossOrigin;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.client.RestClient;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.Instant;
@@ -35,10 +46,13 @@ public class ApiGatewayApplication {
 @RestController
 @RequestMapping("/api/v1")
 class PlatformController {
+    private static final Logger log = LoggerFactory.getLogger(PlatformController.class);
     private final PlatformRepository repository;
+    private final UserServiceClient userServiceClient;
 
-    PlatformController(PlatformRepository repository) {
+    PlatformController(PlatformRepository repository, UserServiceClient userServiceClient) {
         this.repository = repository;
+        this.userServiceClient = userServiceClient;
     }
 
     @GetMapping("/health")
@@ -48,26 +62,84 @@ class PlatformController {
 
     @PostMapping("/users")
     @ResponseStatus(HttpStatus.CREATED)
-    UserProfile createUser(@Valid @RequestBody CreateUserRequest request) {
-        UUID id = UUID.randomUUID();
-        UserProfile user = new UserProfile(
-                id,
-                request.role(),
-                request.displayName(),
-                request.phone(),
-                request.email(),
-                request.locality(),
-                request.helpAreas() == null ? List.of() : List.copyOf(request.helpAreas()),
-                request.role() == Role.HELPER || request.role() == Role.ORGANIZATION ? 50 : 0,
-                Instant.now()
-        );
-        repository.createUser(user);
-        return user;
+    ResponseEntity<JsonNode> createUser(@RequestBody JsonNode request) {
+        return userServiceClient.forward(HttpMethod.POST, "/api/v1/users", request);
     }
 
     @GetMapping("/users")
-    List<UserProfile> listUsers() {
-        return repository.listUsers();
+    ResponseEntity<JsonNode> listUsers() {
+        return userServiceClient.forward(HttpMethod.GET, "/api/v1/users", null);
+    }
+
+    @GetMapping("/users/{userId}")
+    ResponseEntity<JsonNode> getUser(@PathVariable("userId") UUID userId) {
+        return userServiceClient.forward(HttpMethod.GET, "/api/v1/users/" + userId, null);
+    }
+
+    @PatchMapping("/users/{userId}/profile")
+    ResponseEntity<JsonNode> updateProfile(@PathVariable("userId") UUID userId, @RequestBody JsonNode request) {
+        return userServiceClient.forward(HttpMethod.PATCH, "/api/v1/users/" + userId + "/profile", request);
+    }
+
+    @PutMapping("/users/{userId}/role")
+    ResponseEntity<JsonNode> updateRole(@PathVariable("userId") UUID userId, @RequestBody JsonNode request) {
+        return userServiceClient.forward(HttpMethod.PUT, "/api/v1/users/" + userId + "/role", request);
+    }
+
+    @PutMapping("/users/{userId}/preferences")
+    ResponseEntity<JsonNode> updatePreferences(@PathVariable("userId") UUID userId, @RequestBody JsonNode request) {
+        return userServiceClient.forward(HttpMethod.PUT, "/api/v1/users/" + userId + "/preferences", request);
+    }
+
+    @PutMapping("/users/{userId}/address")
+    ResponseEntity<JsonNode> updateAddress(@PathVariable("userId") UUID userId, @RequestBody JsonNode request) {
+        return userServiceClient.forward(HttpMethod.PUT, "/api/v1/users/" + userId + "/address", request);
+    }
+
+    @PostMapping("/users/{userId}/kyc-documents")
+    ResponseEntity<JsonNode> submitKycDocument(@PathVariable("userId") UUID userId, @RequestBody JsonNode request) {
+        return userServiceClient.forward(HttpMethod.POST, "/api/v1/users/" + userId + "/kyc-documents", request);
+    }
+
+    @PatchMapping("/kyc-documents/{documentId}/review")
+    ResponseEntity<JsonNode> reviewKycDocument(@PathVariable("documentId") UUID documentId, @RequestBody JsonNode request) {
+        return userServiceClient.forward(HttpMethod.PATCH, "/api/v1/kyc-documents/" + documentId + "/review", request);
+    }
+
+    @PostMapping("/users/{userId}/trust-signals")
+    ResponseEntity<JsonNode> addTrustSignal(@PathVariable("userId") UUID userId, @RequestBody JsonNode request) {
+        return userServiceClient.forward(HttpMethod.POST, "/api/v1/users/" + userId + "/trust-signals", request);
+    }
+
+    @GetMapping("/users/{userId}/activity")
+    ResponseEntity<JsonNode> listUserActivity(@PathVariable("userId") UUID userId) {
+        return userServiceClient.forward(HttpMethod.GET, "/api/v1/users/" + userId + "/activity", null);
+    }
+
+    @PostMapping("/auth/sessions")
+    ResponseEntity<JsonNode> createSession(@RequestBody JsonNode request) {
+        log.info("createSession {}", request);
+        return userServiceClient.forward(HttpMethod.POST, "/api/v1/auth/sessions", request);
+    }
+
+    @PatchMapping("/auth/sessions/{sessionId}")
+    ResponseEntity<JsonNode> verifySession(@PathVariable("sessionId") UUID sessionId, @RequestBody JsonNode request) {
+        return userServiceClient.forward(HttpMethod.PATCH, "/api/v1/auth/sessions/" + sessionId, request);
+    }
+
+    @PostMapping("/users/{userId}/admin-reviews")
+    ResponseEntity<JsonNode> createAdminReview(@PathVariable("userId") UUID userId, @RequestBody JsonNode request) {
+        return userServiceClient.forward(HttpMethod.POST, "/api/v1/users/" + userId + "/admin-reviews", request);
+    }
+
+    @GetMapping("/users/{userId}/admin-reviews")
+    ResponseEntity<JsonNode> listAdminReviews(@PathVariable("userId") UUID userId) {
+        return userServiceClient.forward(HttpMethod.GET, "/api/v1/users/" + userId + "/admin-reviews", null);
+    }
+
+    @GetMapping("/events")
+    ResponseEntity<JsonNode> listUserEvents() {
+        return userServiceClient.forward(HttpMethod.GET, "/api/v1/events", null);
     }
 
     @PostMapping("/needs")
@@ -207,7 +279,7 @@ enum VerificationStatus { IN_REVIEW, APPROVED, REJECTED }
 enum CommitmentStatus { ACTIVE, CANCELLED, COMPLETED }
 enum FulfillmentStatus { IN_PROGRESS, CONFIRMED }
 
-record CreateUserRequest(@NotNull Role role, @NotBlank String displayName, @NotBlank String phone, String email,
+record CreateUserRequest(@NotNull Role role, @NotBlank String displayName, @NotBlank String phone, @Email String email,
                          @NotBlank String locality, List<String> helpAreas) { }
 
 record UserProfile(UUID id, Role role, String displayName, String phone, String email, String locality,
@@ -231,3 +303,34 @@ record Commitment(UUID id, UUID needId, UUID helperId, String commitmentType, Co
 record ConfirmFulfillmentRequest(String proofUri) { }
 record FulfillmentRecord(UUID id, UUID commitmentId, String proofUri, boolean beneficiaryConfirmed, FulfillmentStatus status, Instant closedAt) { }
 record ImpactSummary(long totalUsers, long totalNeeds, long verifiedNeeds, long commitments, long closedCases) { }
+
+@Component
+class UserServiceClient {
+    private final RestClient restClient;
+
+    UserServiceClient(@Value("${services.user-service.base-url}") String baseUrl, RestClient.Builder builder) {
+        this.restClient = builder.baseUrl(baseUrl).build();
+    }
+
+    ResponseEntity<JsonNode> forward(HttpMethod method, String path, Object body) {
+        if (body == null) {
+            return restClient.method(method)
+                    .uri(path)
+                    .exchange((request, response) -> {
+                        JsonNode responseBody = response.bodyTo(JsonNode.class);
+                        return ResponseEntity.status(response.getStatusCode())
+                                .headers(response.getHeaders())
+                                .body(responseBody);
+                    });
+        }
+        return restClient.method(method)
+                .uri(path)
+                .body(body)
+                .exchange((request, response) -> {
+                    JsonNode responseBody = response.bodyTo(JsonNode.class);
+                    return ResponseEntity.status(response.getStatusCode())
+                            .headers(response.getHeaders())
+                            .body(responseBody);
+                });
+    }
+}
