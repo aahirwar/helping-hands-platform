@@ -94,7 +94,7 @@ This starts:
 Apply the starter database schema:
 
 ```bash
-psql postgresql://helping_hands:admin@localhost:5432/helping_hands -f ../../data/postgres/schema.sql
+psql postgresql://postgres:admin@localhost:5432/helping_hands -f ../../data/postgres/schema.sql
 ```
 
 ## API Contract
