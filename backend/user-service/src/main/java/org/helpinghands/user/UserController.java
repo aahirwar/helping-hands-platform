@@ -38,6 +38,7 @@ class UserController {
     @PostMapping("/users")
     @ResponseStatus(HttpStatus.CREATED)
     UserSummary register(@Valid @RequestBody CreateUserRequest request) {
+        log.info("Received CreateUser request {}", request);
         return service.register(request);
     }
 

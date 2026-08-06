@@ -49,10 +49,12 @@ class PlatformController {
     private static final Logger log = LoggerFactory.getLogger(PlatformController.class);
     private final PlatformRepository repository;
     private final UserServiceClient userServiceClient;
+    private final NeedServiceClient needServiceClient;
 
-    PlatformController(PlatformRepository repository, UserServiceClient userServiceClient) {
+    PlatformController(PlatformRepository repository, UserServiceClient userServiceClient, NeedServiceClient needServiceClient) {
         this.repository = repository;
         this.userServiceClient = userServiceClient;
+        this.needServiceClient = needServiceClient;
     }
 
     @GetMapping("/health")
@@ -63,6 +65,7 @@ class PlatformController {
     @PostMapping("/users")
     @ResponseStatus(HttpStatus.CREATED)
     ResponseEntity<JsonNode> createUser(@RequestBody JsonNode request) {
+        log.info("Received CreateUser request {}", request);
         return userServiceClient.forward(HttpMethod.POST, "/api/v1/users", request);
     }
 
@@ -139,135 +142,70 @@ class PlatformController {
 
     @GetMapping("/events")
     ResponseEntity<JsonNode> listUserEvents() {
-        return userServiceClient.forward(HttpMethod.GET, "/api/v1/events", null);
+        return needServiceClient.forward(HttpMethod.GET, "/api/v1/events", null);
     }
 
     @PostMapping("/needs")
     @ResponseStatus(HttpStatus.CREATED)
-    NeedRequest createNeed(@Valid @RequestBody CreateNeedRequest request) {
-        if (!repository.userExists(request.beneficiaryId())) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown beneficiaryId");
-        }
-        UUID id = UUID.randomUUID();
-        NeedRequest need = new NeedRequest(
-                id,
-                request.beneficiaryId(),
-                request.category(),
-                request.description(),
-                request.urgency(),
-                request.locality(),
-                NeedStatus.SUBMITTED,
-                request.documents() == null ? List.of() : List.copyOf(request.documents()),
-                Instant.now()
-        );
-        repository.createNeed(need);
-        return need;
+    ResponseEntity<JsonNode> createNeed(@RequestBody JsonNode request) {
+        return needServiceClient.forward(HttpMethod.POST, "/api/v1/needs", request);
     }
 
     @GetMapping("/needs")
-    List<NeedRequest> listNeeds() {
-        return repository.listNeeds();
+    ResponseEntity<JsonNode> listNeeds() {
+        return needServiceClient.forward(HttpMethod.GET, "/api/v1/needs", null);
+    }
+
+    @GetMapping("/needs/{needId}")
+    ResponseEntity<JsonNode> getNeed(@PathVariable("needId") UUID needId) {
+        return needServiceClient.forward(HttpMethod.GET, "/api/v1/needs/" + needId, null);
+    }
+
+    @PatchMapping("/needs/{needId}/status")
+    ResponseEntity<JsonNode> updateNeedStatus(@PathVariable("needId") UUID needId, @RequestBody JsonNode request) {
+        return needServiceClient.forward(HttpMethod.PATCH, "/api/v1/needs/" + needId + "/status", request);
+    }
+
+    @PostMapping("/needs/{needId}/assign")
+    ResponseEntity<JsonNode> assignNeed(@PathVariable("needId") UUID needId, @RequestBody JsonNode request) {
+        return needServiceClient.forward(HttpMethod.POST, "/api/v1/needs/" + needId + "/assign", request);
+    }
+
+    @PostMapping("/needs/{needId}/evidence")
+    ResponseEntity<JsonNode> addNeedEvidence(@PathVariable("needId") UUID needId, @RequestBody JsonNode request) {
+        return needServiceClient.forward(HttpMethod.POST, "/api/v1/needs/" + needId + "/evidence", request);
+    }
+
+    @PostMapping("/needs/{needId}/escalate")
+    ResponseEntity<JsonNode> escalateNeed(@PathVariable("needId") UUID needId, @RequestBody(required = false) JsonNode request) {
+        return needServiceClient.forward(HttpMethod.POST, "/api/v1/needs/" + needId + "/escalate", request);
     }
 
     @PostMapping("/needs/{needId}/verify")
     @ResponseStatus(HttpStatus.ACCEPTED)
-    @Transactional
-    VerificationCase verifyNeed(@PathVariable("needId") UUID needId, @Valid @RequestBody(required = false) VerificationRequest request) {
-        if (repository.findNeed(needId).isEmpty()) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Need not found");
-        }
-        VerificationStatus status = request == null || request.status() == null ? VerificationStatus.IN_REVIEW : request.status();
-        VerificationCase verificationCase = new VerificationCase(
-                UUID.randomUUID(),
-                "NEED",
-                needId,
-                status,
-                request == null ? null : request.reviewerId(),
-                request == null ? null : request.notes(),
-                Instant.now()
-        );
-        repository.createVerificationCase(verificationCase);
-        repository.updateNeedStatus(needId, status == VerificationStatus.APPROVED ? NeedStatus.VERIFIED : NeedStatus.UNDER_REVIEW);
-        return verificationCase;
+    ResponseEntity<JsonNode> verifyNeed(@PathVariable("needId") UUID needId, @RequestBody(required = false) JsonNode request) {
+        return needServiceClient.forward(HttpMethod.POST, "/api/v1/needs/" + needId + "/verify", request);
     }
 
     @PostMapping("/needs/{needId}/matches")
-    List<HelperMatch> matchHelpers(@PathVariable("needId") UUID needId) {
-        NeedRequest need = repository.findNeed(needId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Need not found"));
-        return repository.listHelpers().stream()
-                .map(user -> new HelperMatch(user.id(), user.displayName(), score(user, need), reason(user, need)))
-                .sorted(Comparator.comparingInt(HelperMatch::score).reversed())
-                .limit(10)
-                .toList();
+    ResponseEntity<JsonNode> matchHelpers(@PathVariable("needId") UUID needId) {
+        return needServiceClient.forward(HttpMethod.POST, "/api/v1/needs/" + needId + "/matches", null);
     }
 
     @PostMapping("/commitments")
     @ResponseStatus(HttpStatus.CREATED)
-    @Transactional
-    Commitment createCommitment(@Valid @RequestBody CreateCommitmentRequest request) {
-        if (!repository.needExists(request.needId())) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown needId");
-        }
-        if (!repository.userExists(request.helperId())) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown helperId");
-        }
-        Commitment commitment = new Commitment(UUID.randomUUID(), request.needId(), request.helperId(), request.commitmentType(), CommitmentStatus.ACTIVE, Instant.now());
-        repository.createCommitment(commitment);
-        FulfillmentRecord fulfillment = new FulfillmentRecord(UUID.randomUUID(), commitment.id(), null, false, FulfillmentStatus.IN_PROGRESS, null);
-        repository.createFulfillment(fulfillment);
-        repository.updateNeedStatus(request.needId(), NeedStatus.MATCHED);
-        return commitment;
+    ResponseEntity<JsonNode> createCommitment(@RequestBody JsonNode request) {
+        return needServiceClient.forward(HttpMethod.POST, "/api/v1/commitments", request);
     }
 
     @PostMapping("/fulfillments/{fulfillmentId}/confirm")
-    @Transactional
-    FulfillmentRecord confirmFulfillment(@PathVariable("fulfillmentId") UUID fulfillmentId, @Valid @RequestBody(required = false) ConfirmFulfillmentRequest request) {
-        FulfillmentRecord current = repository.findFulfillment(fulfillmentId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Fulfillment not found"));
-        FulfillmentRecord updated = new FulfillmentRecord(
-                current.id(),
-                current.commitmentId(),
-                request == null ? current.proofUri() : request.proofUri(),
-                true,
-                FulfillmentStatus.CONFIRMED,
-                Instant.now()
-        );
-        repository.updateFulfillment(updated);
-        repository.findCommitment(updated.commitmentId())
-                .ifPresent(commitment -> repository.updateNeedStatus(commitment.needId(), NeedStatus.CLOSED));
-        return updated;
+    ResponseEntity<JsonNode> confirmFulfillment(@PathVariable("fulfillmentId") UUID fulfillmentId, @RequestBody(required = false) JsonNode request) {
+        return needServiceClient.forward(HttpMethod.POST, "/api/v1/fulfillments/" + fulfillmentId + "/confirm", request);
     }
 
     @GetMapping("/impact/summary")
-    ImpactSummary impactSummary() {
-        return repository.impactSummary();
-    }
-
-    private int score(UserProfile user, NeedRequest need) {
-        int localityScore = user.locality().equalsIgnoreCase(need.locality()) ? 45 : 10;
-        int skillScore = user.helpAreas().stream().anyMatch(area -> area.equalsIgnoreCase(need.category().name())) ? 35 : 10;
-        int urgencyScore = switch (need.urgency()) {
-            case CRITICAL -> 20;
-            case HIGH -> 15;
-            case MEDIUM -> 10;
-            case LOW -> 5;
-        };
-        return Math.min(100, localityScore + skillScore + urgencyScore + user.trustScore() / 10);
-    }
-
-    private String reason(UserProfile user, NeedRequest need) {
-        List<String> reasons = new ArrayList<>();
-        if (user.locality().equalsIgnoreCase(need.locality())) {
-            reasons.add("same locality");
-        }
-        if (user.helpAreas().stream().anyMatch(area -> area.equalsIgnoreCase(need.category().name()))) {
-            reasons.add("category fit");
-        }
-        if (reasons.isEmpty()) {
-            reasons.add("available helper");
-        }
-        return String.join(", ", reasons);
+    ResponseEntity<JsonNode> impactSummary() {
+        return needServiceClient.forward(HttpMethod.GET, "/api/v1/impact/summary", null);
     }
 }
 
@@ -306,6 +244,7 @@ record ImpactSummary(long totalUsers, long totalNeeds, long verifiedNeeds, long 
 
 @Component
 class UserServiceClient {
+    private static final Logger log = LoggerFactory.getLogger(UserServiceClient.class);
     private final RestClient restClient;
 
     UserServiceClient(@Value("${services.user-service.base-url}") String baseUrl, RestClient.Builder builder) {
@@ -313,6 +252,41 @@ class UserServiceClient {
     }
 
     ResponseEntity<JsonNode> forward(HttpMethod method, String path, Object body) {
+        log.info("forwarding Request to Path: {}, with method: {}, and body: {}", path, method, body);
+        if (body == null) {
+
+            return restClient.method(method)
+                    .uri(path)
+                    .exchange((request, response) -> {
+                        JsonNode responseBody = response.bodyTo(JsonNode.class);
+                        return ResponseEntity.status(response.getStatusCode())
+                                .headers(response.getHeaders())
+                                .body(responseBody);
+                    });
+        }
+        return restClient.method(method)
+                .uri(path)
+                .body(body)
+                .exchange((request, response) -> {
+                    JsonNode responseBody = response.bodyTo(JsonNode.class);
+                    return ResponseEntity.status(response.getStatusCode())
+                            .headers(response.getHeaders())
+                            .body(responseBody);
+                });
+    }
+}
+
+@Component
+class NeedServiceClient {
+    private static final Logger log = LoggerFactory.getLogger(NeedServiceClient.class);
+    private final RestClient restClient;
+
+    NeedServiceClient(@Value("${services.need-management-service.base-url}") String baseUrl, RestClient.Builder builder) {
+        this.restClient = builder.baseUrl(baseUrl).build();
+    }
+
+    ResponseEntity<JsonNode> forward(HttpMethod method, String path, Object body) {
+        log.info("forwarding request to need-management path: {}, method: {}, body: {}", path, method, body);
         if (body == null) {
             return restClient.method(method)
                     .uri(path)

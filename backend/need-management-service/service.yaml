@@ -1,10 +1,22 @@
 service: need-management-service
 layer: core-services
 responsibilities:
-  - Create and update help requests.
-  - Track category, urgency, locality, documents, and lifecycle status.
-  - Expose request status to beneficiaries and helpers.
+  - Need intake, classification, eligibility validation, and priority scoring.
+  - Track category, urgency, locality, documents, assignment, SLA, and lifecycle status.
+  - Maintain evidence references, audit logs, review decisions, and need domain events.
+  - Expose request status, helper matching, commitments, and fulfillment confirmation.
 data_owned:
   - need_requests
+  - need_audit_logs
+  - need_domain_events
+  - verification_cases
+  - commitments
+  - fulfillment_records
 events_published:
   - NeedSubmitted
+  - NeedStatusChanged
+  - NeedAssigned
+  - NeedEvidenceAdded
+  - NeedEscalated
+  - NeedCommitmentCreated
+  - NeedClosed
