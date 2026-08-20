@@ -1,5 +1,7 @@
 package org.helpinghands.needs;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.stereotype.Repository;
@@ -15,6 +17,7 @@ import java.util.UUID;
 
 @Repository
 class NeedRepository {
+    private static final Logger log = LoggerFactory.getLogger(NeedRepository.class);
     private final JdbcTemplate jdbc;
 
     NeedRepository(JdbcTemplate jdbc) {
@@ -22,6 +25,7 @@ class NeedRepository {
     }
 
     void createNeed(NeedRequest need) {
+        log.info("Inside NeedRepository createNeed request {}", need);
         jdbc.update(connection -> {
             PreparedStatement statement = connection.prepareStatement("""
                     INSERT INTO need_requests (

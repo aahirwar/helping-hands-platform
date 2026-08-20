@@ -14,3 +14,4 @@ spring:
 
 server:
   port: ${PORT:8183}
+

@@ -1,5 +1,7 @@
 package org.helpinghands.needs;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -16,6 +18,7 @@ import java.util.UUID;
 
 @Service
 class NeedService {
+    private static final Logger log = LoggerFactory.getLogger(NeedService.class);
     private final NeedRepository repository;
 
     NeedService(NeedRepository repository) {
@@ -24,9 +27,11 @@ class NeedService {
 
     @Transactional
     NeedRequest createNeed(CreateNeedRequest request) {
+        log.info("Creating Need for request {}, ", request);
         UserProfile beneficiary = repository.findUser(request.beneficiaryId())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown beneficiaryId"));
-        if (beneficiary.role() != Role.BENEFICIARY && beneficiary.role() != Role.ADMIN) {
+        log.info("Beneficiary Role: {}", beneficiary.role());
+        if (beneficiary.role() != Role.BENEFICIARY && beneficiary.role() != Role.ADMIN && beneficiary.role() != Role.VERIFIER) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Need beneficiary must have BENEFICIARY role");
         }
 
@@ -111,6 +116,7 @@ class NeedService {
     @Transactional
     VerificationCase verifyNeed(UUID needId, VerificationRequest request) {
         findNeed(needId);
+        log.info("Need {} found", request.status());
         VerificationStatus status = request == null || request.status() == null ? VerificationStatus.IN_REVIEW : request.status();
         Instant now = Instant.now();
         VerificationCase verificationCase = new VerificationCase(
@@ -123,6 +129,7 @@ class NeedService {
                 now
         );
         repository.createVerificationCase(verificationCase);
+        log.info("Verification case {} created", verificationCase);
         NeedStatus nextStatus = status == VerificationStatus.APPROVED ? NeedStatus.VERIFIED : NeedStatus.UNDER_REVIEW;
         repository.updateNeedStatus(needId, nextStatus, now);
         audit(needId, verificationCase.reviewerId(), "NEED_VERIFICATION_RECORDED", status.name() + detailsSuffix(verificationCase.notes()));

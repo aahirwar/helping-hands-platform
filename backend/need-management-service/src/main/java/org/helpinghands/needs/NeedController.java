@@ -1,6 +1,8 @@
 package org.helpinghands.needs;
 
 import jakarta.validation.Valid;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.CrossOrigin;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -21,6 +23,7 @@ import java.util.UUID;
 @RestController
 @RequestMapping("/api/v1")
 class NeedController {
+    private static final Logger log = LoggerFactory.getLogger(NeedController.class);
     private final NeedService service;
 
     NeedController(NeedService service) {
@@ -35,6 +38,7 @@ class NeedController {
     @PostMapping("/needs")
     @ResponseStatus(HttpStatus.CREATED)
     NeedRequest createNeed(@Valid @RequestBody CreateNeedRequest request) {
+        log.info("Received CreateNeed request {}", request);
         return service.createNeed(request);
     }
 
@@ -77,6 +81,7 @@ class NeedController {
     @PostMapping("/needs/{needId}/verify")
     @ResponseStatus(HttpStatus.ACCEPTED)
     VerificationCase verifyNeed(@PathVariable("needId") UUID needId, @Valid @RequestBody(required = false) VerificationRequest request) {
+        log.info("Received VerifyNeed request {}", request);
         return service.verifyNeed(needId, request);
     }
 
