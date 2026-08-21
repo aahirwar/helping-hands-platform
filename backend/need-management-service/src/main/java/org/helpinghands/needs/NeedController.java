@@ -44,11 +44,11 @@ class NeedController {
 
     @GetMapping("/needs")
     List<NeedRequest> listNeeds(
-            @RequestParam(required = false) NeedStatus status,
-            @RequestParam(required = false) NeedCategory category,
-            @RequestParam(required = false) Urgency urgency,
-            @RequestParam(required = false) String locality,
-            @RequestParam(required = false) Integer limit
+            @RequestParam(name = "status", required = false) NeedStatus status,
+            @RequestParam(name = "category", required = false) NeedCategory category,
+            @RequestParam(name = "urgency", required = false) Urgency urgency,
+            @RequestParam(name = "locality", required = false) String locality,
+            @RequestParam(name = "limit", required = false) Integer limit
     ) {
         return service.listNeeds(new NeedSearch(status, category, urgency, locality, limit));
     }

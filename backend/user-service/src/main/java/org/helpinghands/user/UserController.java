@@ -102,18 +102,18 @@ class UserController {
     }
 
     @PatchMapping("/auth/sessions/{sessionId}")
-    UserSession verifySession(@PathVariable UUID sessionId, @Valid @RequestBody VerifySessionRequest request) {
+    UserSession verifySession(@PathVariable("sessionId") UUID sessionId, @Valid @RequestBody VerifySessionRequest request) {
         return service.verifySession(sessionId, request);
     }
 
     @PostMapping("/users/{userId}/admin-reviews")
     @ResponseStatus(HttpStatus.CREATED)
-    AdminReviewAction createAdminReview(@PathVariable UUID userId, @Valid @RequestBody AdminReviewRequest request) {
+    AdminReviewAction createAdminReview(@PathVariable("userId") UUID userId, @Valid @RequestBody AdminReviewRequest request) {
         return service.createAdminReview(userId, request);
     }
 
     @GetMapping("/users/{userId}/admin-reviews")
-    List<AdminReviewAction> listAdminReviews(@PathVariable UUID userId) {
+    List<AdminReviewAction> listAdminReviews(@PathVariable("userId") UUID userId) {
         return service.listAdminReviews(userId);
     }
 

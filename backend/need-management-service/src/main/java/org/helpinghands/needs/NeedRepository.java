@@ -10,6 +10,7 @@ import java.sql.Array;
 import java.sql.PreparedStatement;
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
@@ -56,23 +57,32 @@ class NeedRepository {
 
     List<NeedRequest> listNeeds(NeedSearch search) {
         int limit = search.limit() == null ? 100 : search.limit();
-        return jdbc.query("""
+        List<Object> params = new ArrayList<>();
+        StringBuilder sql = new StringBuilder("""
                 SELECT id, beneficiary_id, category, description, urgency, locality, status, documents,
                        priority_score, assigned_team, latitude, longitude, available_from, sla_due_at, created_at, updated_at
                 FROM need_requests
-                WHERE (? IS NULL OR status = ?)
-                  AND (? IS NULL OR category = ?)
-                  AND (? IS NULL OR urgency = ?)
-                  AND (? IS NULL OR lower(locality) = lower(?))
-                ORDER BY priority_score DESC, created_at DESC
-                LIMIT ?
-                """,
-                needMapper(),
-                enumName(search.status()), enumName(search.status()),
-                enumName(search.category()), enumName(search.category()),
-                enumName(search.urgency()), enumName(search.urgency()),
-                search.locality(), search.locality(),
-                limit);
+                WHERE TRUE
+                """);
+        if (search.status() != null) {
+            sql.append(" AND status = ?");
+            params.add(search.status().name());
+        }
+        if (search.category() != null) {
+            sql.append(" AND category = ?");
+            params.add(search.category().name());
+        }
+        if (search.urgency() != null) {
+            sql.append(" AND urgency = ?");
+            params.add(search.urgency().name());
+        }
+        if (search.locality() != null && !search.locality().isBlank()) {
+            sql.append(" AND lower(locality) = lower(?)");
+            params.add(search.locality());
+        }
+        sql.append(" ORDER BY priority_score DESC, created_at DESC LIMIT ?");
+        params.add(limit);
+        return jdbc.query(sql.toString(), needMapper(), params.toArray());
     }
 
     Optional<NeedRequest> findNeed(UUID id) {
@@ -377,10 +387,6 @@ class NeedRepository {
 
     private Double nullableDouble(Object value) {
         return value instanceof Number number ? number.doubleValue() : null;
-    }
-
-    private String enumName(Enum<?> value) {
-        return value == null ? null : value.name();
     }
 
     private long zero(Long value) {

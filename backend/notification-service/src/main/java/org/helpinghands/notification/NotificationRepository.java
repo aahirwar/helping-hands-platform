@@ -7,6 +7,7 @@ import org.springframework.stereotype.Repository;
 import java.sql.Array;
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
@@ -66,12 +67,18 @@ class NotificationRepository {
     }
 
     List<NotificationTemplate> listTemplates(String templateKey) {
-        return jdbc.query("""
+        List<Object> params = new ArrayList<>();
+        StringBuilder sql = new StringBuilder("""
                 SELECT id, template_key, channel, language, subject, body, active, created_at, updated_at
                 FROM notification_templates
-                WHERE (? IS NULL OR template_key = ?)
-                ORDER BY template_key ASC, channel ASC, language ASC
-                """, templateMapper(), templateKey, templateKey);
+                WHERE TRUE
+                """);
+        if (templateKey != null && !templateKey.isBlank()) {
+            sql.append(" AND template_key = ?");
+            params.add(templateKey);
+        }
+        sql.append(" ORDER BY template_key ASC, channel ASC, language ASC");
+        return jdbc.query(sql.toString(), templateMapper(), params.toArray());
     }
 
     void createJob(NotificationJob job) {
@@ -102,12 +109,18 @@ class NotificationRepository {
     }
 
     List<NotificationJob> listJobs(JobStatus status, UUID recipientUserId) {
-        return jdbc.query(jobSelect() + """
-                WHERE (? IS NULL OR status = ?)
-                  AND (? IS NULL OR recipient_user_id = ?)
-                ORDER BY created_at DESC
-                LIMIT 200
-                """, jobMapper(), enumName(status), enumName(status), recipientUserId, recipientUserId);
+        List<Object> params = new ArrayList<>();
+        StringBuilder sql = new StringBuilder(jobSelect()).append(" WHERE TRUE");
+        if (status != null) {
+            sql.append(" AND status = ?");
+            params.add(status.name());
+        }
+        if (recipientUserId != null) {
+            sql.append(" AND recipient_user_id = ?");
+            params.add(recipientUserId);
+        }
+        sql.append(" ORDER BY created_at DESC LIMIT 200");
+        return jdbc.query(sql.toString(), jobMapper(), params.toArray());
     }
 
     void incrementAttempt(UUID jobId, JobStatus status, String providerMessageId, String failureReason, Instant updatedAt) {
@@ -311,7 +324,4 @@ class NotificationRepository {
         }
     }
 
-    private String enumName(Enum<?> value) {
-        return value == null ? null : value.name();
-    }
 }

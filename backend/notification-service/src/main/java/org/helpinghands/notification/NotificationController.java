@@ -61,12 +61,15 @@ class NotificationController {
     }
 
     @GetMapping("/notifications/templates")
-    List<NotificationTemplate> templates(@RequestParam(required = false) String templateKey) {
+    List<NotificationTemplate> templates(@RequestParam(name = "templateKey", required = false) String templateKey) {
         return service.listTemplates(templateKey);
     }
 
     @GetMapping("/notifications/jobs")
-    List<NotificationJob> jobs(@RequestParam(required = false) JobStatus status, @RequestParam(required = false) UUID recipientUserId) {
+    List<NotificationJob> jobs(
+            @RequestParam(name = "status", required = false) JobStatus status,
+            @RequestParam(name = "recipientUserId", required = false) UUID recipientUserId
+    ) {
         return service.listJobs(status, recipientUserId);
     }
 
@@ -86,8 +89,7 @@ class NotificationController {
     }
 
     @PatchMapping("/notifications/jobs/{jobId}/retry")
-    NotificationJob retryJob(@PathVariable UUID jobId) {
+    NotificationJob retryJob(@PathVariable("jobId") UUID jobId) {
         return service.retryJob(jobId);
     }
 }
-

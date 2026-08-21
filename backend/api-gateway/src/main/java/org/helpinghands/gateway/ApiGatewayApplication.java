@@ -245,13 +245,16 @@ class PlatformController {
     }
 
     @GetMapping("/notifications/templates")
-    ResponseEntity<JsonNode> listNotificationTemplates(@RequestParam(required = false) String templateKey) {
+    ResponseEntity<JsonNode> listNotificationTemplates(@RequestParam(name = "templateKey", required = false) String templateKey) {
         String query = templateKey == null || templateKey.isBlank() ? "" : "?templateKey=" + templateKey;
         return notificationServiceClient.forward(HttpMethod.GET, "/api/v1/notifications/templates" + query, null);
     }
 
     @GetMapping("/notifications/jobs")
-    ResponseEntity<JsonNode> listNotificationJobs(@RequestParam(required = false) String status, @RequestParam(required = false) UUID recipientUserId) {
+    ResponseEntity<JsonNode> listNotificationJobs(
+            @RequestParam(name = "status", required = false) String status,
+            @RequestParam(name = "recipientUserId", required = false) UUID recipientUserId
+    ) {
         String query = queryString(
                 status == null || status.isBlank() ? null : "status=" + status,
                 recipientUserId == null ? null : "recipientUserId=" + recipientUserId
@@ -270,7 +273,7 @@ class PlatformController {
     }
 
     @PatchMapping("/notifications/jobs/{jobId}/retry")
-    ResponseEntity<JsonNode> retryNotificationJob(@PathVariable UUID jobId) {
+    ResponseEntity<JsonNode> retryNotificationJob(@PathVariable("jobId") UUID jobId) {
         return notificationServiceClient.forward(HttpMethod.PATCH, "/api/v1/notifications/jobs/" + jobId + "/retry", null);
     }
 
