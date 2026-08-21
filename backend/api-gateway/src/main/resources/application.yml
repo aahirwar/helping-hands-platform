@@ -20,3 +20,5 @@ services:
     base-url: ${USER_SERVICE_URL:http://localhost:8181}
   need-management-service:
     base-url: ${NEED_MANAGEMENT_SERVICE_URL:http://localhost:8183}
+  notification-service:
+    base-url: ${NOTIFICATION_SERVICE_URL:http://localhost:8188}

@@ -25,6 +25,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -50,11 +51,13 @@ class PlatformController {
     private final PlatformRepository repository;
     private final UserServiceClient userServiceClient;
     private final NeedServiceClient needServiceClient;
+    private final NotificationServiceClient notificationServiceClient;
 
-    PlatformController(PlatformRepository repository, UserServiceClient userServiceClient, NeedServiceClient needServiceClient) {
+    PlatformController(PlatformRepository repository, UserServiceClient userServiceClient, NeedServiceClient needServiceClient, NotificationServiceClient notificationServiceClient) {
         this.repository = repository;
         this.userServiceClient = userServiceClient;
         this.needServiceClient = needServiceClient;
+        this.notificationServiceClient = notificationServiceClient;
     }
 
     @GetMapping("/health")
@@ -207,6 +210,79 @@ class PlatformController {
     ResponseEntity<JsonNode> impactSummary() {
         return needServiceClient.forward(HttpMethod.GET, "/api/v1/impact/summary", null);
     }
+
+    @PostMapping("/notifications/events")
+    @ResponseStatus(HttpStatus.ACCEPTED)
+    ResponseEntity<JsonNode> ingestNotificationEvent(@RequestBody JsonNode request) {
+        return notificationServiceClient.forward(HttpMethod.POST, "/api/v1/notifications/events", request);
+    }
+
+    @GetMapping("/notifications/events")
+    ResponseEntity<JsonNode> listNotificationEvents() {
+        return notificationServiceClient.forward(HttpMethod.GET, "/api/v1/notifications/events", null);
+    }
+
+    @PostMapping("/notifications/send")
+    @ResponseStatus(HttpStatus.ACCEPTED)
+    ResponseEntity<JsonNode> sendNotification(@RequestBody JsonNode request) {
+        return notificationServiceClient.forward(HttpMethod.POST, "/api/v1/notifications/send", request);
+    }
+
+    @PostMapping("/notifications/process")
+    ResponseEntity<JsonNode> processNotifications(@RequestBody(required = false) JsonNode request) {
+        return notificationServiceClient.forward(HttpMethod.POST, "/api/v1/notifications/process", request);
+    }
+
+    @PostMapping("/notifications/webhooks/delivery")
+    ResponseEntity<JsonNode> notificationDeliveryWebhook(@RequestBody JsonNode request) {
+        return notificationServiceClient.forward(HttpMethod.POST, "/api/v1/notifications/webhooks/delivery", request);
+    }
+
+    @PostMapping("/notifications/templates")
+    @ResponseStatus(HttpStatus.CREATED)
+    ResponseEntity<JsonNode> upsertNotificationTemplate(@RequestBody JsonNode request) {
+        return notificationServiceClient.forward(HttpMethod.POST, "/api/v1/notifications/templates", request);
+    }
+
+    @GetMapping("/notifications/templates")
+    ResponseEntity<JsonNode> listNotificationTemplates(@RequestParam(required = false) String templateKey) {
+        String query = templateKey == null || templateKey.isBlank() ? "" : "?templateKey=" + templateKey;
+        return notificationServiceClient.forward(HttpMethod.GET, "/api/v1/notifications/templates" + query, null);
+    }
+
+    @GetMapping("/notifications/jobs")
+    ResponseEntity<JsonNode> listNotificationJobs(@RequestParam(required = false) String status, @RequestParam(required = false) UUID recipientUserId) {
+        String query = queryString(
+                status == null || status.isBlank() ? null : "status=" + status,
+                recipientUserId == null ? null : "recipientUserId=" + recipientUserId
+        );
+        return notificationServiceClient.forward(HttpMethod.GET, "/api/v1/notifications/jobs" + query, null);
+    }
+
+    @GetMapping("/notifications/dlq")
+    ResponseEntity<JsonNode> listNotificationDeadLetters() {
+        return notificationServiceClient.forward(HttpMethod.GET, "/api/v1/notifications/dlq", null);
+    }
+
+    @GetMapping("/notifications/metrics")
+    ResponseEntity<JsonNode> notificationMetrics() {
+        return notificationServiceClient.forward(HttpMethod.GET, "/api/v1/notifications/metrics", null);
+    }
+
+    @PatchMapping("/notifications/jobs/{jobId}/retry")
+    ResponseEntity<JsonNode> retryNotificationJob(@PathVariable UUID jobId) {
+        return notificationServiceClient.forward(HttpMethod.PATCH, "/api/v1/notifications/jobs/" + jobId + "/retry", null);
+    }
+
+    private String queryString(String... parts) {
+        List<String> values = new ArrayList<>();
+        for (String part : parts) {
+            if (part != null) {
+                values.add(part);
+            }
+        }
+        return values.isEmpty() ? "" : "?" + String.join("&", values);
+    }
 }
 
 enum Role { HELPER, BENEFICIARY, VERIFIER, ORGANIZATION, ADMIN }
@@ -287,6 +363,39 @@ class NeedServiceClient {
 
     ResponseEntity<JsonNode> forward(HttpMethod method, String path, Object body) {
         log.info("forwarding request to need-management path: {}, method: {}, body: {}", path, method, body);
+        if (body == null) {
+            return restClient.method(method)
+                    .uri(path)
+                    .exchange((request, response) -> {
+                        JsonNode responseBody = response.bodyTo(JsonNode.class);
+                        return ResponseEntity.status(response.getStatusCode())
+                                .headers(response.getHeaders())
+                                .body(responseBody);
+                    });
+        }
+        return restClient.method(method)
+                .uri(path)
+                .body(body)
+                .exchange((request, response) -> {
+                    JsonNode responseBody = response.bodyTo(JsonNode.class);
+                    return ResponseEntity.status(response.getStatusCode())
+                            .headers(response.getHeaders())
+                            .body(responseBody);
+                });
+    }
+}
+
+@Component
+class NotificationServiceClient {
+    private static final Logger log = LoggerFactory.getLogger(NotificationServiceClient.class);
+    private final RestClient restClient;
+
+    NotificationServiceClient(@Value("${services.notification-service.base-url}") String baseUrl, RestClient.Builder builder) {
+        this.restClient = builder.baseUrl(baseUrl).build();
+    }
+
+    ResponseEntity<JsonNode> forward(HttpMethod method, String path, Object body) {
+        log.info("forwarding request to notification-service path: {}, method: {}, body: {}", path, method, body);
         if (body == null) {
             return restClient.method(method)
                     .uri(path)
