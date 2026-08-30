@@ -1,0 +1,97 @@
+CREATE TABLE IF NOT EXISTS users (
+    id UUID PRIMARY KEY,
+    role VARCHAR(32) NOT NULL,
+    display_name VARCHAR(160) NOT NULL,
+    phone VARCHAR(32) NOT NULL UNIQUE,
+    email VARCHAR(255),
+    locality VARCHAR(160) NOT NULL,
+    help_areas TEXT ARRAY DEFAULT ARRAY[],
+    trust_score INTEGER NOT NULL DEFAULT 0,
+    onboarding_status VARCHAR(32) NOT NULL DEFAULT 'REGISTERED',
+    kyc_status VARCHAR(32) NOT NULL DEFAULT 'NOT_STARTED',
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS user_preferences (
+    user_id UUID PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    preferred_language VARCHAR(16) NOT NULL DEFAULT 'en',
+    notification_channels TEXT ARRAY DEFAULT ARRAY[],
+    consent_share_profile BOOLEAN NOT NULL DEFAULT FALSE,
+    consent_contact BOOLEAN NOT NULL DEFAULT FALSE,
+    consent_data_processing BOOLEAN NOT NULL DEFAULT TRUE,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS user_addresses (
+    user_id UUID PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    line1 VARCHAR(255) NOT NULL,
+    line2 VARCHAR(255),
+    city VARCHAR(120) NOT NULL,
+    state VARCHAR(120) NOT NULL,
+    postal_code VARCHAR(20) NOT NULL,
+    country VARCHAR(80) NOT NULL DEFAULT 'IN',
+    latitude DOUBLE PRECISION,
+    longitude DOUBLE PRECISION,
+    service_radius_km INTEGER,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS kyc_documents (
+    id UUID PRIMARY KEY,
+    user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    document_type VARCHAR(64) NOT NULL,
+    document_uri TEXT NOT NULL,
+    status VARCHAR(32) NOT NULL,
+    reviewer_id UUID REFERENCES users(id),
+    notes TEXT,
+    submitted_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    reviewed_at TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS trust_signals (
+    id UUID PRIMARY KEY,
+    user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    signal_type VARCHAR(64) NOT NULL,
+    score_delta INTEGER NOT NULL,
+    source VARCHAR(120) NOT NULL,
+    notes TEXT,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS user_activity_logs (
+    id UUID PRIMARY KEY,
+    user_id UUID REFERENCES users(id) ON DELETE SET NULL,
+    actor_id UUID REFERENCES users(id) ON DELETE SET NULL,
+    action VARCHAR(80) NOT NULL,
+    details TEXT,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS user_domain_events (
+    id UUID PRIMARY KEY,
+    aggregate_id UUID NOT NULL,
+    event_type VARCHAR(80) NOT NULL,
+    payload TEXT NOT NULL,
+    published BOOLEAN NOT NULL DEFAULT FALSE,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS user_sessions (
+    id UUID PRIMARY KEY,
+    user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    channel VARCHAR(32) NOT NULL,
+    subject VARCHAR(255) NOT NULL,
+    otp_verified BOOLEAN NOT NULL DEFAULT FALSE,
+    expires_at TIMESTAMP NOT NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS admin_review_actions (
+    id UUID PRIMARY KEY,
+    target_user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    admin_id UUID REFERENCES users(id) ON DELETE SET NULL,
+    action VARCHAR(64) NOT NULL,
+    notes TEXT,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
