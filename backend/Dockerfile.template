@@ -1,0 +1,43 @@
+# syntax=docker/dockerfile:1
+# -----------------------------------------------------------------------------
+# Stage 1: Build stage with Maven and Eclipse Temurin JDK 17
+# -----------------------------------------------------------------------------
+FROM maven:3.9-eclipse-temurin-17-alpine AS builder
+WORKDIR /workspace
+
+# Copy parent POM and sub-module POMs to leverage Docker cache for dependencies
+COPY pom.xml .
+COPY backend/api-gateway/pom.xml backend/api-gateway/
+COPY backend/user-service/pom.xml backend/user-service/
+COPY backend/need-management-service/pom.xml backend/need-management-service/
+COPY backend/verification-service/pom.xml backend/verification-service/
+COPY backend/matching-engine/pom.xml backend/matching-engine/
+COPY backend/trust-fraud-service/pom.xml backend/trust-fraud-service/
+COPY backend/notification-service/pom.xml backend/notification-service/
+COPY backend/fulfillment-service/pom.xml backend/fulfillment-service/
+COPY backend/impact-service/pom.xml backend/impact-service/
+
+RUN mvn dependency:go-offline -B
+
+# Copy all backend source trees
+COPY backend backend
+
+ARG SERVICE_NAME
+RUN mvn clean package -pl backend/${SERVICE_NAME} -am -DskipTests
+
+# -----------------------------------------------------------------------------
+# Stage 2: Lightweight Runtime Stage
+# -----------------------------------------------------------------------------
+FROM eclipse-temurin:17-jre-alpine AS runner
+WORKDIR /app
+
+RUN addgroup -S appgroup && adduser -S appuser -G appgroup
+
+ARG SERVICE_NAME
+COPY --from=builder /workspace/backend/${SERVICE_NAME}/target/*.jar app.jar
+
+USER appuser:appgroup
+
+ENV JAVA_OPTS="-Xms128m -Xmx384m -XX:+UseG1GC -XX:+ExitOnOutOfMemoryError"
+
+ENTRYPOINT ["sh", "-c", "java $JAVA_OPTS -jar app.jar"]
