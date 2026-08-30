@@ -1,0 +1,168 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: impact-service
+  labels:
+    app: impact-service
+    version: 1.0
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: impact-service
+  template:
+    metadata:
+      labels:
+        app: impact-service
+        version: 1.0
+    spec:
+      containers:
+      - name: impact-service
+        image: helping-hands/impact-service:latest
+        imagePullPolicy: Always
+        ports:
+        - containerPort: 8189
+          name: http
+        env:
+        - name: DATABASE_URL
+          valueFrom:
+            secretKeyRef:
+              name: impact-db-credentials
+              key: database-url
+        - name: DATABASE_USERNAME
+          valueFrom:
+            secretKeyRef:
+              name: impact-db-credentials
+              key: username
+        - name: DATABASE_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: impact-db-credentials
+              key: password
+        - name: PORT
+          value: "8189"
+        - name: JAVA_OPTS
+          value: "-Xmx512m -Xms256m"
+        resources:
+          requests:
+            memory: "256Mi"
+            cpu: "250m"
+          limits:
+            memory: "512Mi"
+            cpu: "500m"
+        livenessProbe:
+          httpGet:
+            path: /api/v1/health
+            port: 8189
+          initialDelaySeconds: 30
+          periodSeconds: 10
+          timeoutSeconds: 5
+          failureThreshold: 3
+        readinessProbe:
+          httpGet:
+            path: /api/v1/health
+            port: 8189
+          initialDelaySeconds: 10
+          periodSeconds: 5
+          timeoutSeconds: 3
+          failureThreshold: 2
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: impact-service
+  labels:
+    app: impact-service
+spec:
+  type: ClusterIP
+  ports:
+  - port: 8189
+    targetPort: 8189
+    protocol: TCP
+    name: http
+  selector:
+    app: impact-service
+
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: impact-service-config
+data:
+  application.yml: |
+    spring:
+      datasource:
+        url: ${DATABASE_URL}
+        username: ${DATABASE_USERNAME}
+        password: ${DATABASE_PASSWORD}
+        driver-class-name: org.postgresql.Driver
+        hikari:
+          maximum-pool-size: 20
+          minimum-idle: 5
+          connection-timeout: 30000
+          idle-timeout: 600000
+          max-lifetime: 1800000
+      sql:
+        init:
+          mode: always
+          schema-locations: classpath:schema.sql
+      jpa:
+        show-sql: false
+        properties:
+          hibernate:
+            format_sql: false
+    
+    server:
+      port: 8189
+      servlet:
+        context-path: /
+      shutdown: graceful
+      tomcat:
+        max-connections: 200
+        max-threads: 100
+        min-spare-threads: 10
+    
+    logging:
+      level:
+        root: INFO
+        org.helpinghands: DEBUG
+      pattern:
+        console: "%d{ISO8601} [%thread] %-5level %logger{36} - %msg%n"
+
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: impact-db-credentials
+type: Opaque
+stringData:
+  database-url: "jdbc:postgresql://postgres-db:5432/helping_hands"
+  username: "postgres"
+  password: "admin"
+
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: impact-service-hpa
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: impact-service
+  minReplicas: 2
+  maxReplicas: 5
+  metrics:
+  - type: Resource
+    resource:
+      name: cpu
+      target:
+        type: Utilization
+        averageUtilization: 70
+  - type: Resource
+    resource:
+      name: memory
+      target:
+        type: Utilization
+        averageUtilization: 80
