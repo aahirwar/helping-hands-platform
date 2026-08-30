@@ -1,0 +1,21 @@
+spring:
+  datasource:
+    url: jdbc:h2:mem:testdb;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1
+    driver-class-name: org.h2.Driver
+    username: sa
+    password:
+  sql:
+    init:
+      mode: always
+      schema-locations: classpath:schema-test.sql
+
+server:
+  port: 0
+
+services:
+  user-service:
+    base-url: http://localhost:8181
+  need-management-service:
+    base-url: http://localhost:8183
+  notification-service:
+    base-url: http://localhost:8188

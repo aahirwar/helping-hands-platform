@@ -107,27 +107,37 @@ class UserRepository {
     }
 
     void savePreferences(Preferences preferences) {
-        jdbc.update(connection -> {
+        int updated = jdbc.update(connection -> {
             PreparedStatement statement = connection.prepareStatement("""
-                    INSERT INTO user_preferences (user_id, preferred_language, notification_channels, consent_share_profile, consent_contact, consent_data_processing, updated_at)
-                    VALUES (?, ?, ?, ?, ?, ?, ?)
-                    ON CONFLICT (user_id) DO UPDATE SET
-                        preferred_language = EXCLUDED.preferred_language,
-                        notification_channels = EXCLUDED.notification_channels,
-                        consent_share_profile = EXCLUDED.consent_share_profile,
-                        consent_contact = EXCLUDED.consent_contact,
-                        consent_data_processing = EXCLUDED.consent_data_processing,
-                        updated_at = EXCLUDED.updated_at
+                    UPDATE user_preferences
+                    SET preferred_language = ?, notification_channels = ?, consent_share_profile = ?, consent_contact = ?, consent_data_processing = ?, updated_at = ?
+                    WHERE user_id = ?
                     """);
-            statement.setObject(1, preferences.userId());
-            statement.setString(2, preferences.preferredLanguage());
-            statement.setArray(3, connection.createArrayOf("text", preferences.notificationChannels().toArray(String[]::new)));
-            statement.setBoolean(4, preferences.consentShareProfile());
-            statement.setBoolean(5, preferences.consentContact());
-            statement.setBoolean(6, preferences.consentDataProcessing());
-            statement.setTimestamp(7, Timestamp.from(preferences.updatedAt()));
+            statement.setString(1, preferences.preferredLanguage());
+            statement.setArray(2, connection.createArrayOf("text", preferences.notificationChannels().toArray(String[]::new)));
+            statement.setBoolean(3, preferences.consentShareProfile());
+            statement.setBoolean(4, preferences.consentContact());
+            statement.setBoolean(5, preferences.consentDataProcessing());
+            statement.setTimestamp(6, Timestamp.from(preferences.updatedAt()));
+            statement.setObject(7, preferences.userId());
             return statement;
         });
+        if (updated == 0) {
+            jdbc.update(connection -> {
+                PreparedStatement statement = connection.prepareStatement("""
+                        INSERT INTO user_preferences (user_id, preferred_language, notification_channels, consent_share_profile, consent_contact, consent_data_processing, updated_at)
+                        VALUES (?, ?, ?, ?, ?, ?, ?)
+                        """);
+                statement.setObject(1, preferences.userId());
+                statement.setString(2, preferences.preferredLanguage());
+                statement.setArray(3, connection.createArrayOf("text", preferences.notificationChannels().toArray(String[]::new)));
+                statement.setBoolean(4, preferences.consentShareProfile());
+                statement.setBoolean(5, preferences.consentContact());
+                statement.setBoolean(6, preferences.consentDataProcessing());
+                statement.setTimestamp(7, Timestamp.from(preferences.updatedAt()));
+                return statement;
+            });
+        }
     }
 
     Optional<Preferences> findPreferences(UUID userId) {
@@ -139,22 +149,11 @@ class UserRepository {
     }
 
     void saveAddress(Address address) {
-        jdbc.update("""
-                INSERT INTO user_addresses (user_id, line1, line2, city, state, postal_code, country, latitude, longitude, service_radius_km, updated_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                ON CONFLICT (user_id) DO UPDATE SET
-                    line1 = EXCLUDED.line1,
-                    line2 = EXCLUDED.line2,
-                    city = EXCLUDED.city,
-                    state = EXCLUDED.state,
-                    postal_code = EXCLUDED.postal_code,
-                    country = EXCLUDED.country,
-                    latitude = EXCLUDED.latitude,
-                    longitude = EXCLUDED.longitude,
-                    service_radius_km = EXCLUDED.service_radius_km,
-                    updated_at = EXCLUDED.updated_at
+        int updated = jdbc.update("""
+                UPDATE user_addresses
+                SET line1 = ?, line2 = ?, city = ?, state = ?, postal_code = ?, country = ?, latitude = ?, longitude = ?, service_radius_km = ?, updated_at = ?
+                WHERE user_id = ?
                 """,
-                address.userId(),
                 address.line1(),
                 address.line2(),
                 address.city(),
@@ -164,7 +163,25 @@ class UserRepository {
                 address.latitude(),
                 address.longitude(),
                 address.serviceRadiusKm(),
-                Timestamp.from(address.updatedAt()));
+                Timestamp.from(address.updatedAt()),
+                address.userId());
+        if (updated == 0) {
+            jdbc.update("""
+                    INSERT INTO user_addresses (user_id, line1, line2, city, state, postal_code, country, latitude, longitude, service_radius_km, updated_at)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    address.userId(),
+                    address.line1(),
+                    address.line2(),
+                    address.city(),
+                    address.state(),
+                    address.postalCode(),
+                    address.country(),
+                    address.latitude(),
+                    address.longitude(),
+                    address.serviceRadiusKm(),
+                    Timestamp.from(address.updatedAt()));
+        }
     }
 
     Optional<Address> findAddress(UUID userId) {
