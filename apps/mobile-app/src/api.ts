@@ -46,6 +46,11 @@ export type Address = {
   updatedAt: string;
 };
 
+export type Coordinates = {
+  latitude: number;
+  longitude: number;
+};
+
 export type KycDocument = {
   id: string;
   userId: string;
@@ -85,6 +90,9 @@ export type NeedRequest = {
   locality: string;
   status: string;
   documents: string[];
+  latitude?: number;
+  longitude?: number;
+  availableFrom?: string;
   createdAt: string;
 };
 
@@ -175,6 +183,9 @@ export const api = {
     urgency: Urgency;
     locality: string;
     documents?: string[];
+    latitude?: number;
+    longitude?: number;
+    availableFrom?: string;
   }) => request<NeedRequest>('/api/v1/needs', { method: 'POST', body: JSON.stringify(body) }),
   verifyNeed: (needId: string, reviewerId: string) => request(`/api/v1/needs/${needId}/verify`, {
     method: 'POST',

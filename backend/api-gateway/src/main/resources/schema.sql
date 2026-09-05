@@ -21,10 +21,16 @@ CREATE TABLE IF NOT EXISTS need_requests (
     locality VARCHAR(160) NOT NULL,
     status VARCHAR(32) NOT NULL,
     documents TEXT[] NOT NULL DEFAULT '{}',
+    latitude DOUBLE PRECISION,
+    longitude DOUBLE PRECISION,
+    available_from TIMESTAMP,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
 ALTER TABLE need_requests ADD COLUMN IF NOT EXISTS documents TEXT[] NOT NULL DEFAULT '{}';
+ALTER TABLE need_requests ADD COLUMN IF NOT EXISTS latitude DOUBLE PRECISION;
+ALTER TABLE need_requests ADD COLUMN IF NOT EXISTS longitude DOUBLE PRECISION;
+ALTER TABLE need_requests ADD COLUMN IF NOT EXISTS available_from TIMESTAMP;
 
 CREATE TABLE IF NOT EXISTS verification_cases (
     id UUID PRIMARY KEY,

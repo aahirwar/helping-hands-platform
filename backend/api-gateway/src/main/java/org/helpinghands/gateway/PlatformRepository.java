@@ -56,8 +56,8 @@ public class PlatformRepository {
     void createNeed(NeedRequest need) {
         jdbc.update(connection -> {
             PreparedStatement statement = connection.prepareStatement("""
-                    INSERT INTO need_requests (id, beneficiary_id, category, description, urgency, locality, status, documents, created_at)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    INSERT INTO need_requests (id, beneficiary_id, category, description, urgency, locality, status, documents, latitude, longitude, available_from, created_at)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """);
             statement.setObject(1, need.id());
             statement.setObject(2, need.beneficiaryId());
@@ -67,14 +67,18 @@ public class PlatformRepository {
             statement.setString(6, need.locality());
             statement.setString(7, need.status().name());
             statement.setArray(8, connection.createArrayOf("text", need.documents().toArray(String[]::new)));
-            statement.setTimestamp(9, Timestamp.from(need.createdAt()));
+            statement.setObject(9, need.latitude());
+            statement.setObject(10, need.longitude());
+            statement.setTimestamp(11, need.availableFrom() == null ? null : Timestamp.from(need.availableFrom()));
+            statement.setTimestamp(12, Timestamp.from(need.createdAt()));
             return statement;
         });
     }
 
     List<NeedRequest> listNeeds() {
         return jdbc.query("""
-                SELECT id, beneficiary_id, category, description, urgency, locality, status, documents, created_at
+                SELECT id, beneficiary_id, category, description, urgency, locality, status, documents,
+                       latitude, longitude, available_from, created_at
                 FROM need_requests
                 ORDER BY created_at DESC
                 """, needMapper());
@@ -82,7 +86,8 @@ public class PlatformRepository {
 
     Optional<NeedRequest> findNeed(UUID id) {
         return jdbc.query("""
-                SELECT id, beneficiary_id, category, description, urgency, locality, status, documents, created_at
+                SELECT id, beneficiary_id, category, description, urgency, locality, status, documents,
+                       latitude, longitude, available_from, created_at
                 FROM need_requests
                 WHERE id = ?
                 """, needMapper(), id).stream().findFirst();
@@ -216,6 +221,9 @@ public class PlatformRepository {
                 resultSet.getString("locality"),
                 NeedStatus.valueOf(resultSet.getString("status")),
                 stringList(resultSet.getArray("documents")),
+                nullableDouble(resultSet.getObject("latitude")),
+                nullableDouble(resultSet.getObject("longitude")),
+                resultSet.getTimestamp("available_from") == null ? null : resultSet.getTimestamp("available_from").toInstant(),
                 resultSet.getTimestamp("created_at").toInstant()
         );
     }
@@ -254,6 +262,10 @@ public class PlatformRepository {
             return Arrays.stream(objects).map(String::valueOf).toList();
         }
         return List.of();
+    }
+
+    private Double nullableDouble(Object value) {
+        return value instanceof Number number ? number.doubleValue() : null;
     }
 
     private Timestamp timestampOrNull(Instant instant) {
