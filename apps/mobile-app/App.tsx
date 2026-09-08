@@ -7,6 +7,7 @@ import {
   ActivityIndicator,
   Alert,
   FlatList,
+  Image,
   Pressable,
   Platform,
   SafeAreaView,
@@ -93,9 +94,12 @@ export default function App() {
     <SafeAreaView style={styles.screen}>
       <StatusBar style="dark" />
       <View style={styles.header}>
-        <View>
-          <Text style={styles.title}>Helping Hands</Text>
-          <Text style={styles.subtitle}>Local aid coordination</Text>
+        <View style={styles.headerTitleRow}>
+          <Image source={require('./assets/images/logo.png')} style={styles.logo} resizeMode="contain" />
+          <View>
+            <Text style={styles.title}>Helping Hands</Text>
+            <Text style={styles.subtitle}>Aid coordination</Text>
+          </View>
         </View>
         <Pressable style={styles.iconButton} onPress={refresh} disabled={loading}>
           {loading ? <ActivityIndicator color="#17403b" /> : <Ionicons name="refresh" size={22} color="#17403b" />}
@@ -710,9 +714,11 @@ function SmallButton({ icon, label, onPress }: { icon: keyof typeof Ionicons.gly
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: '#f7f6f0' },
-  header: { paddingHorizontal: 20, paddingTop: 18, paddingBottom: 14, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  title: { fontSize: 28, fontWeight: '800', color: '#17403b' },
-  subtitle: { color: '#6f746d', marginTop: 2 },
+  header: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 10, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  headerTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  logo: { width: 44, height: 44 },
+  title: { fontSize: 22, fontWeight: '900', color: '#17403b' },
+  subtitle: { color: '#6f746d', fontSize: 12, marginTop: -2 },
   iconButton: { width: 44, height: 44, borderRadius: 8, borderWidth: 1, borderColor: '#d8d5c9', alignItems: 'center', justifyContent: 'center' },
   content: { flex: 1 },
   stack: { padding: 16, gap: 14 },
