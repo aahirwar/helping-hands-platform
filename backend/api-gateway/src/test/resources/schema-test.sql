@@ -19,6 +19,9 @@ CREATE TABLE IF NOT EXISTS need_requests (
     locality VARCHAR(160) NOT NULL,
     status VARCHAR(32) NOT NULL,
     documents TEXT ARRAY DEFAULT ARRAY[],
+    latitude DOUBLE PRECISION,
+    longitude DOUBLE PRECISION,
+    available_from TIMESTAMP,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 

@@ -15,7 +15,11 @@
       "adaptiveIcon": {
         "backgroundColor": "#f7f6f0"
       },
-      "package": "com.anonymous.helpinghandsmobileapp"
+      "package": "com.anonymous.helpinghandsmobileapp",
+      "permissions": [
+        "ACCESS_COARSE_LOCATION",
+        "ACCESS_FINE_LOCATION"
+      ]
     },
     "web": {
       "bundler": "metro"
@@ -39,6 +43,14 @@
           "ndkVersion": "28.0.13004108"
         }
       ],
+      [
+        "expo-location",
+        {
+          "locationAlwaysAndWhenInUsePermission": "Allow Helping Hands to use your location to place and find local aid requests."
+        }
+      ],
+      "expo-notifications",
+      "./plugins/withGoogleMapsApiKey",
       "expo-font"
     ]
   }

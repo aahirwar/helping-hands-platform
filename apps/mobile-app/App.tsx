@@ -1,10 +1,14 @@
 import { StatusBar } from 'expo-status-bar';
+import * as Location from 'expo-location';
+import * as Notifications from 'expo-notifications';
+import Constants from 'expo-constants';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
   FlatList,
   Pressable,
+  Platform,
   SafeAreaView,
   ScrollView,
   StyleSheet,
@@ -13,11 +17,36 @@ import {
   View
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { api, HelperMatch, ImpactSummary, NeedCategory, NeedRequest, Role, Urgency, UserProfile } from './src/api';
+import MapView, { MapPressEvent, Marker, Region } from 'react-native-maps';
+import { api, Coordinates, HelperMatch, ImpactSummary, NeedCategory, NeedRequest, Role, Urgency, UserProfile } from './src/api';
+
+Notifications.setNotificationHandler({
+  handleNotification: async () => ({
+    shouldShowBanner: true,
+    shouldShowList: true,
+    shouldPlaySound: true,
+    shouldSetBadge: false
+  })
+});
 
 const categories: NeedCategory[] = ['MEDICAL', 'FOOD_SHELTER', 'EDUCATION', 'LEGAL', 'LIVELIHOOD'];
 const urgencies: Urgency[] = ['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'];
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const defaultRegion: Region = {
+  latitude: 12.9716,
+  longitude: 77.5946,
+  latitudeDelta: 0.08,
+  longitudeDelta: 0.08
+};
+
+type LocationSelection = Coordinates & {
+  locality?: string;
+  line1?: string;
+  city?: string;
+  state?: string;
+  postalCode?: string;
+  country?: string;
+};
 
 export default function App() {
   const [activeTab, setActiveTab] = useState<'home' | 'request' | 'needs' | 'impact'>('home');
@@ -43,6 +72,15 @@ export default function App() {
   useEffect(() => {
     refresh();
   }, [refresh]);
+
+  useEffect(() => {
+    if (!currentUser || Platform.OS === 'web') {
+      return;
+    }
+    registerForPushNotifications(currentUser.id).catch(() => {
+      // Push registration is best-effort; the app remains usable without it.
+    });
+  }, [currentUser]);
 
   const tabs = useMemo(() => [
     { id: 'home' as const, icon: 'home-outline' as const, label: 'Home' },
@@ -100,6 +138,29 @@ export default function App() {
   );
 }
 
+async function registerForPushNotifications(userId: string) {
+  if (!Notifications.getDevicePushTokenAsync || !Constants.isDevice) {
+    return;
+  }
+  const permissions = await Notifications.getPermissionsAsync();
+  let status = permissions.status;
+  if (status !== Notifications.PermissionStatus.GRANTED) {
+    status = (await Notifications.requestPermissionsAsync()).status;
+  }
+  if (status !== Notifications.PermissionStatus.GRANTED) {
+    return;
+  }
+  if (Platform.OS === 'android') {
+    await Notifications.setNotificationChannelAsync('default', {
+      name: 'default',
+      importance: Notifications.AndroidImportance.HIGH
+    });
+  }
+  const projectId = Constants.expoConfig?.extra?.eas?.projectId;
+  const token = (await Notifications.getExpoPushTokenAsync({ projectId })).data;
+  await api.registerDeviceToken({ userId, token, platform: Platform.OS });
+}
+
 function HomeScreen({ currentUser, onUserChanged, onLogout }: {
   currentUser: UserProfile | null;
   onUserChanged: (user: UserProfile) => void;
@@ -111,6 +172,11 @@ function HomeScreen({ currentUser, onUserChanged, onLogout }: {
   const [phone, setPhone] = useState('+919876543210');
   const [email, setEmail] = useState('asha@example.com');
   const [locality, setLocality] = useState('Indiranagar');
+  const [location, setLocation] = useState<LocationSelection | null>(null);
+  const [line1, setLine1] = useState('');
+  const [city, setCity] = useState('');
+  const [state, setState] = useState('');
+  const [postalCode, setPostalCode] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
   async function reloadUser(userId: string) {
@@ -150,6 +216,10 @@ function HomeScreen({ currentUser, onUserChanged, onLogout }: {
       Alert.alert('Enter a valid email address');
       return;
     }
+    if (location && (!line1.trim() || !city.trim() || !state.trim() || !postalCode.trim())) {
+      Alert.alert('Complete the selected address');
+      return;
+    }
     setSubmitting(true);
     try {
       const user = await api.createUser({
@@ -158,6 +228,18 @@ function HomeScreen({ currentUser, onUserChanged, onLogout }: {
         phone: phone.trim(),
         email: normalizedEmail,
         locality: locality.trim(),
+        ...(location ? {
+          address: {
+            line1: line1.trim(),
+            city: city.trim(),
+            state: state.trim(),
+            postalCode: postalCode.trim(),
+            country: location.country ?? 'IN',
+            latitude: location.latitude,
+            longitude: location.longitude,
+            serviceRadiusKm: 10
+          }
+        } : {}),
         helpAreas: role === 'HELPER' ? ['MEDICAL', 'FOOD_SHELTER'] : [],
         preferences: {
           preferredLanguage: 'en',
@@ -262,6 +344,25 @@ function HomeScreen({ currentUser, onUserChanged, onLogout }: {
                 <Field label="Name" value={displayName} onChangeText={setDisplayName} />
                 <Field label="Email" value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" />
                 <Field label="Locality" value={locality} onChangeText={setLocality} />
+                <LocationPicker
+                  value={location}
+                  onChange={(next) => {
+                    setLocation(next);
+                    if (next.locality) setLocality(next.locality);
+                    if (next.line1) setLine1(next.line1);
+                    if (next.city) setCity(next.city);
+                    if (next.state) setState(next.state);
+                    if (next.postalCode) setPostalCode(next.postalCode);
+                  }}
+                />
+                {location && (
+                  <>
+                    <Field label="Address line" value={line1} onChangeText={setLine1} />
+                    <Field label="City" value={city} onChangeText={setCity} />
+                    <Field label="State" value={state} onChangeText={setState} />
+                    <Field label="Postal code" value={postalCode} onChangeText={setPostalCode} keyboardType="numeric" />
+                  </>
+                )}
               </>
             )}
             <PrimaryButton
@@ -282,6 +383,7 @@ function RequestScreen({ currentUser, onCreated }: { currentUser: UserProfile | 
   const [urgency, setUrgency] = useState<Urgency>('HIGH');
   const [description, setDescription] = useState('Need medicine support for seven days.');
   const [locality, setLocality] = useState(currentUser?.locality ?? 'Indiranagar');
+  const [location, setLocation] = useState<LocationSelection | null>(null);
 
   async function submit() {
     if (!currentUser) {
@@ -295,7 +397,9 @@ function RequestScreen({ currentUser, onCreated }: { currentUser: UserProfile | 
         urgency,
         description,
         locality,
-        documents: []
+        documents: [],
+        latitude: location?.latitude,
+        longitude: location?.longitude
       });
       onCreated(need);
     } catch (error) {
@@ -309,6 +413,13 @@ function RequestScreen({ currentUser, onCreated }: { currentUser: UserProfile | 
         <SegmentedControl values={categories} selected={category} onSelect={(value) => setCategory(value as NeedCategory)} />
         <SegmentedControl values={urgencies} selected={urgency} onSelect={(value) => setUrgency(value as Urgency)} />
         <Field label="Locality" value={locality} onChangeText={setLocality} />
+        <LocationPicker
+          value={location}
+          onChange={(next) => {
+            setLocation(next);
+            if (next.locality) setLocality(next.locality);
+          }}
+        />
         <Field label="Description" value={description} onChangeText={setDescription} multiline />
         <PrimaryButton icon="send-outline" label="Submit request" onPress={submit} />
       </Panel>
@@ -327,6 +438,7 @@ function NeedsScreen({ needs, matches, onVerify, onMatch }: {
       contentContainerStyle={styles.stack}
       data={needs}
       keyExtractor={(item) => item.id}
+      ListHeaderComponent={<NeedsMap needs={needs} />}
       ListEmptyComponent={<Text style={styles.empty}>No needs synced yet.</Text>}
       renderItem={({ item }) => (
         <View style={styles.needCard}>
@@ -349,6 +461,153 @@ function NeedsScreen({ needs, matches, onVerify, onMatch }: {
         </View>
       )}
     />
+  );
+}
+
+function NeedsMap({ needs }: { needs: NeedRequest[] }) {
+  const mappedNeeds = needs.filter((need) => need.latitude != null && need.longitude != null);
+  if (mappedNeeds.length === 0) {
+    return null;
+  }
+  const first = mappedNeeds[0];
+  return (
+    <View style={styles.mapCard}>
+      <Text style={styles.panelTitle}>Needs near you</Text>
+      <MapView
+        style={styles.map}
+        initialRegion={{
+          latitude: first.latitude!,
+          longitude: first.longitude!,
+          latitudeDelta: 0.08,
+          longitudeDelta: 0.08
+        }}
+      >
+        {mappedNeeds.map((need) => (
+          <Marker
+            key={need.id}
+            coordinate={{ latitude: need.latitude!, longitude: need.longitude! }}
+            title={need.category.replace('_', ' ')}
+            description={`${need.locality} · ${need.urgency}`}
+          />
+        ))}
+      </MapView>
+    </View>
+  );
+}
+
+function LocationPicker({ value, onChange }: {
+  value: LocationSelection | null;
+  onChange: (selection: LocationSelection) => void;
+}) {
+  const [region, setRegion] = useState<Region>(
+    value ? { ...value, latitudeDelta: 0.08, longitudeDelta: 0.08 } : defaultRegion
+  );
+  const [locating, setLocating] = useState(false);
+
+  async function selectLocation(coordinates: Coordinates) {
+    setRegion((current) => ({ ...current, ...coordinates }));
+    try {
+      const places = await Location.reverseGeocodeAsync(coordinates);
+      const place = places[0];
+      onChange({
+        ...coordinates,
+        locality: place?.district ?? place?.city ?? place?.subregion ?? undefined,
+        line1: [place?.name ?? undefined, place?.street ?? undefined].filter(Boolean).join(' ') || undefined,
+        city: place?.city ?? place?.subregion ?? undefined,
+        state: place?.region ?? undefined,
+        postalCode: place?.postalCode ?? undefined,
+        country: place?.isoCountryCode ?? 'IN'
+      });
+    } catch {
+      onChange(coordinates);
+    }
+  }
+
+  async function useCurrentLocation() {
+    setLocating(true);
+    try {
+      if (!(await Location.hasServicesEnabledAsync())) {
+        if (Platform.OS === 'android') {
+          try {
+            await Location.enableNetworkProviderAsync();
+          } catch {
+            // The user can still choose a point directly on the map.
+          }
+        }
+        if (!(await Location.hasServicesEnabledAsync())) {
+          Alert.alert(
+            'Location services are off',
+            'Enable device location services, or use the map center as the request location.',
+            [
+              { text: 'Cancel', style: 'cancel' },
+              {
+                text: 'Use map center',
+                onPress: () => void selectLocation({
+                  latitude: region.latitude,
+                  longitude: region.longitude
+                })
+              }
+            ]
+          );
+          return;
+        }
+      }
+      const permission = await Location.requestForegroundPermissionsAsync();
+      if (permission.status !== Location.PermissionStatus.GRANTED) {
+        Alert.alert('Location permission required', 'Allow location access to select your current position.');
+        return;
+      }
+      const lastKnown = await Location.getLastKnownPositionAsync({
+        maxAge: 5 * 60 * 1000,
+        requiredAccuracy: 1000
+      });
+      const current = lastKnown ?? await Location.getCurrentPositionAsync({
+        accuracy: Location.Accuracy.Balanced
+      });
+      await selectLocation({
+        latitude: current.coords.latitude,
+        longitude: current.coords.longitude
+      });
+    } catch {
+      Alert.alert(
+        'Unable to get location',
+        'The device has not provided a location yet. Enable GPS or choose a point on the map.',
+        [
+          { text: 'Cancel', style: 'cancel' },
+          {
+            text: 'Use map center',
+            onPress: () => void selectLocation({
+              latitude: region.latitude,
+              longitude: region.longitude
+            })
+          }
+        ]
+      );
+    } finally {
+      setLocating(false);
+    }
+  }
+
+  function onMapPress(event: MapPressEvent) {
+    void selectLocation(event.nativeEvent.coordinate);
+  }
+
+  return (
+    <View style={styles.locationPicker}>
+      <View style={styles.rowBetween}>
+        <Text style={styles.label}>Location</Text>
+        <Pressable style={styles.locationButton} onPress={useCurrentLocation} disabled={locating}>
+          <Ionicons name="locate-outline" size={16} color="#17403b" />
+          <Text style={styles.smallButtonText}>{locating ? 'Locating' : 'Use current'}</Text>
+        </Pressable>
+      </View>
+      <MapView style={styles.map} initialRegion={region} onPress={onMapPress}>
+        {value && <Marker coordinate={value} />}
+      </MapView>
+      <Text style={styles.muted}>
+        {value ? `${value.latitude.toFixed(5)}, ${value.longitude.toFixed(5)}` : 'Tap the map or use your current location.'}
+      </Text>
+    </View>
   );
 }
 
@@ -387,7 +646,7 @@ function Field(props: {
   value: string;
   onChangeText: (value: string) => void;
   multiline?: boolean;
-  keyboardType?: 'default' | 'phone-pad' | 'email-address';
+  keyboardType?: 'default' | 'phone-pad' | 'email-address' | 'numeric';
   autoCapitalize?: 'none' | 'sentences' | 'words' | 'characters';
 }) {
   return (
@@ -462,6 +721,10 @@ const styles = StyleSheet.create({
   field: { gap: 6 },
   label: { color: '#4e5c57', fontWeight: '700' },
   input: { minHeight: 46, borderRadius: 8, borderWidth: 1, borderColor: '#d8d5c9', paddingHorizontal: 12, backgroundColor: '#fbfaf5', color: '#182c2a' },
+  locationPicker: { gap: 8 },
+  locationButton: { minHeight: 34, borderRadius: 8, borderWidth: 1, borderColor: '#cfd7cf', paddingHorizontal: 10, flexDirection: 'row', alignItems: 'center', gap: 5 },
+  mapCard: { backgroundColor: '#ffffff', borderRadius: 8, borderWidth: 1, borderColor: '#e3dfd2', padding: 12, gap: 10 },
+  map: { height: 190, borderRadius: 8 },
   textArea: { minHeight: 110, paddingTop: 12, textAlignVertical: 'top' },
   segments: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   segment: { minHeight: 36, borderRadius: 8, borderWidth: 1, borderColor: '#d8d5c9', paddingHorizontal: 10, alignItems: 'center', justifyContent: 'center', maxWidth: '48%' },

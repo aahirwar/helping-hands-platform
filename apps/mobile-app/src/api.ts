@@ -46,6 +46,11 @@ export type Address = {
   updatedAt: string;
 };
 
+export type Coordinates = {
+  latitude: number;
+  longitude: number;
+};
+
 export type KycDocument = {
   id: string;
   userId: string;
@@ -85,6 +90,9 @@ export type NeedRequest = {
   locality: string;
   status: string;
   documents: string[];
+  latitude?: number;
+  longitude?: number;
+  availableFrom?: string;
   createdAt: string;
 };
 
@@ -114,6 +122,9 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   if (!response.ok) {
     const message = await response.text();
     throw new Error(message || `Request failed with ${response.status}`);
+  }
+  if (response.status === 204) {
+    return undefined as T;
   }
   return response.json() as Promise<T>;
 }
@@ -175,11 +186,16 @@ export const api = {
     urgency: Urgency;
     locality: string;
     documents?: string[];
+    latitude?: number;
+    longitude?: number;
+    availableFrom?: string;
   }) => request<NeedRequest>('/api/v1/needs', { method: 'POST', body: JSON.stringify(body) }),
   verifyNeed: (needId: string, reviewerId: string) => request(`/api/v1/needs/${needId}/verify`, {
     method: 'POST',
     body: JSON.stringify({ status: 'APPROVED', reviewerId, notes: 'Field verified' })
   }),
   matchHelpers: (needId: string) => request<HelperMatch[]>(`/api/v1/needs/${needId}/matches`, { method: 'POST' }),
-  impactSummary: () => request<ImpactSummary>('/api/v1/impact/summary')
+  impactSummary: () => request<ImpactSummary>('/api/v1/impact/summary'),
+  registerDeviceToken: (body: { userId: string; token: string; platform: string }) =>
+    request<void>('/api/v1/notifications/devices', { method: 'POST', body: JSON.stringify(body) })
 };

@@ -71,6 +71,9 @@ class PlatformRepositoryTest {
                 "Uptown",
                 NeedStatus.SUBMITTED,
                 List.of("doc1.pdf"),
+                12.9716,
+                77.5946,
+                null,
                 Instant.now()
         );
 
@@ -80,6 +83,8 @@ class PlatformRepositoryTest {
         Optional<NeedRequest> found = repository.findNeed(needId);
         assertThat(found).isPresent();
         assertThat(found.get().category()).isEqualTo(NeedCategory.MEDICAL);
+        assertThat(found.get().latitude()).isEqualTo(12.9716);
+        assertThat(found.get().longitude()).isEqualTo(77.5946);
 
         repository.updateNeedStatus(needId, NeedStatus.VERIFIED);
         Optional<NeedRequest> updated = repository.findNeed(needId);

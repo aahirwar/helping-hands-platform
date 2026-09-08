@@ -6,12 +6,18 @@ Expo React Native app for field-friendly helper and beneficiary workflows.
 
 - Create a local field profile as a beneficiary, helper, or verifier.
 - Submit a beneficiary help request.
+- Select a location from the map or device location for profiles and help requests.
+- View mapped help requests when coordinates are available.
 - List synced help requests.
 - Approve a request through the gateway verification endpoint.
 - Generate helper matches for a request.
 - View aggregate impact metrics.
 
-The app currently does not implement photo/document upload, push notifications, proof capture, or offline queueing.
+The app currently does not implement photo/document upload, proof capture, or offline queueing.
+
+Push notifications require a physical device, notification permission, and an Expo project
+configured with push credentials. The app registers its Expo push token with the API after
+the user signs in or creates a profile.
 
 ## Prerequisites
 
@@ -19,6 +25,23 @@ The app currently does not implement photo/document upload, push notifications, 
 - npm.
 - Expo Go on a physical Android or iOS device, or Android Studio with an Android SDK and emulator.
 - API gateway running locally if you want live backend data.
+
+Location access is requested only when the map picker is used. Native builds include
+`expo-location` and `react-native-maps`; rebuild the development app after installing
+or changing these native dependencies.
+
+Android native builds require a restricted Google Maps API key. Configure
+`GOOGLE_MAPS_API_KEY` before running the build:
+
+```bash
+GOOGLE_MAPS_API_KEY=your-key npm run android
+```
+
+Expo Go can render the map without adding a key to this project.
+
+The key must have the Android Maps SDK enabled and be restricted to this
+application package and its signing certificate. If the key is omitted, the
+Android map will show Google's `API key not found` error.
 
 For Android emulator testing, install Android Studio with:
 
@@ -111,6 +134,23 @@ Run on Android emulator:
 ```bash
 npm run android
 ```
+
+Build an installable Android APK:
+
+```bash
+npm run android:apk
+```
+
+The release APK is generated at
+`android/app/build/outputs/apk/release/app-release.apk`. It can be copied to an
+Android phone and opened to install, or installed with:
+
+```bash
+adb install -r android/app/build/outputs/apk/release/app-release.apk
+```
+
+This local APK is signed with the development keystore for testing and sideloading.
+Create a production keystore before publishing to Google Play.
 
 Run in a browser:
 

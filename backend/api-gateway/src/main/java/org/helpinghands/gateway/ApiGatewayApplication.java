@@ -233,6 +233,12 @@ class PlatformController {
         return notificationServiceClient.forward(HttpMethod.POST, "/api/v1/notifications/process", request);
     }
 
+    @PostMapping("/notifications/devices")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    ResponseEntity<JsonNode> registerNotificationDevice(@RequestBody JsonNode request) {
+        return notificationServiceClient.forward(HttpMethod.POST, "/api/v1/notifications/devices", request);
+    }
+
     @PostMapping("/notifications/webhooks/delivery")
     ResponseEntity<JsonNode> notificationDeliveryWebhook(@RequestBody JsonNode request) {
         return notificationServiceClient.forward(HttpMethod.POST, "/api/v1/notifications/webhooks/delivery", request);
@@ -303,12 +309,15 @@ record UserProfile(UUID id, Role role, String displayName, String phone, String 
                    List<String> helpAreas, int trustScore, Instant createdAt) { }
 
 record CreateNeedRequest(@NotNull UUID beneficiaryId, @NotNull NeedCategory category, @NotBlank String description,
-                         @NotNull Urgency urgency, @NotBlank String locality, List<String> documents) { }
+                         @NotNull Urgency urgency, @NotBlank String locality, List<String> documents,
+                         Double latitude, Double longitude, Instant availableFrom) { }
 
 record NeedRequest(UUID id, UUID beneficiaryId, NeedCategory category, String description, Urgency urgency,
-                   String locality, NeedStatus status, List<String> documents, Instant createdAt) {
+                   String locality, NeedStatus status, List<String> documents, Double latitude, Double longitude,
+                   Instant availableFrom, Instant createdAt) {
     NeedRequest withStatus(NeedStatus nextStatus) {
-        return new NeedRequest(id, beneficiaryId, category, description, urgency, locality, nextStatus, documents, createdAt);
+        return new NeedRequest(id, beneficiaryId, category, description, urgency, locality, nextStatus, documents,
+                latitude, longitude, availableFrom, createdAt);
     }
 }
 

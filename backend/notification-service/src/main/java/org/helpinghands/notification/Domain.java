@@ -58,6 +58,12 @@ record DeliveryWebhookRequest(
 
 record ProcessQueueRequest(@Min(1) @Max(100) Integer limit) { }
 
+record DeviceTokenRegistrationRequest(
+        @NotNull UUID userId,
+        @NotBlank String token,
+        @NotBlank String platform
+) { }
+
 record NotificationTemplate(
         UUID id,
         String templateKey,
@@ -149,4 +155,3 @@ record NotificationSummary(
 ) { }
 
 record IngestResult(UUID eventId, QueueStatus status, int jobsCreated, List<UUID> jobIds) { }
-
