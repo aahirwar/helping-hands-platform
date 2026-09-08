@@ -24,10 +24,14 @@ class NotificationService {
     private final ObjectMapper objectMapper;
     private final List<ChannelAdapter> adapters;
 
-    NotificationService(NotificationRepository repository, ObjectMapper objectMapper) {
+    NotificationService(NotificationRepository repository, ObjectMapper objectMapper, ExpoPushClient expoPushClient) {
         this.repository = repository;
         this.objectMapper = objectMapper;
-        this.adapters = List.of(new SmsAdapter(), new WhatsAppAdapter(), new PushAdapter());
+        this.adapters = List.of(new SmsAdapter(), new WhatsAppAdapter(), new PushAdapter(expoPushClient));
+    }
+
+    void registerDeviceToken(DeviceTokenRegistrationRequest request) {
+        repository.registerDeviceToken(request);
     }
 
     @Transactional
@@ -339,18 +343,24 @@ class WhatsAppAdapter implements ChannelAdapter {
 }
 
 class PushAdapter implements ChannelAdapter {
+    private final ExpoPushClient client;
+
+    PushAdapter(ExpoPushClient client) {
+        this.client = client;
+    }
+
     public boolean supports(Channel channel) {
         return channel == Channel.PUSH;
     }
 
     public String provider() {
-        return "local-push-provider";
+        return "expo";
     }
 
     public ProviderResult send(NotificationJob job) {
         if (job.recipientDeviceToken() == null || job.recipientDeviceToken().isBlank()) {
             return new ProviderResult(false, null, "Missing push device token");
         }
-        return new ProviderResult(true, "push-" + UUID.randomUUID(), "Push notification accepted for delivery");
+        return client.send(job);
     }
 }

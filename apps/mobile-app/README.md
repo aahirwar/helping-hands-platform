@@ -13,7 +13,11 @@ Expo React Native app for field-friendly helper and beneficiary workflows.
 - Generate helper matches for a request.
 - View aggregate impact metrics.
 
-The app currently does not implement photo/document upload, push notifications, proof capture, or offline queueing.
+The app currently does not implement photo/document upload, proof capture, or offline queueing.
+
+Push notifications require a physical device, notification permission, and an Expo project
+configured with push credentials. The app registers its Expo push token with the API after
+the user signs in or creates a profile.
 
 ## Prerequisites
 
@@ -130,6 +134,23 @@ Run on Android emulator:
 ```bash
 npm run android
 ```
+
+Build an installable Android APK:
+
+```bash
+npm run android:apk
+```
+
+The release APK is generated at
+`android/app/build/outputs/apk/release/app-release.apk`. It can be copied to an
+Android phone and opened to install, or installed with:
+
+```bash
+adb install -r android/app/build/outputs/apk/release/app-release.apk
+```
+
+This local APK is signed with the development keystore for testing and sideloading.
+Create a production keystore before publishing to Google Play.
 
 Run in a browser:
 

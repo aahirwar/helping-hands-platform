@@ -1,5 +1,7 @@
 import { StatusBar } from 'expo-status-bar';
 import * as Location from 'expo-location';
+import * as Notifications from 'expo-notifications';
+import Constants from 'expo-constants';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
@@ -17,6 +19,15 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import MapView, { MapPressEvent, Marker, Region } from 'react-native-maps';
 import { api, Coordinates, HelperMatch, ImpactSummary, NeedCategory, NeedRequest, Role, Urgency, UserProfile } from './src/api';
+
+Notifications.setNotificationHandler({
+  handleNotification: async () => ({
+    shouldShowBanner: true,
+    shouldShowList: true,
+    shouldPlaySound: true,
+    shouldSetBadge: false
+  })
+});
 
 const categories: NeedCategory[] = ['MEDICAL', 'FOOD_SHELTER', 'EDUCATION', 'LEGAL', 'LIVELIHOOD'];
 const urgencies: Urgency[] = ['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'];
@@ -61,6 +72,15 @@ export default function App() {
   useEffect(() => {
     refresh();
   }, [refresh]);
+
+  useEffect(() => {
+    if (!currentUser || Platform.OS === 'web') {
+      return;
+    }
+    registerForPushNotifications(currentUser.id).catch(() => {
+      // Push registration is best-effort; the app remains usable without it.
+    });
+  }, [currentUser]);
 
   const tabs = useMemo(() => [
     { id: 'home' as const, icon: 'home-outline' as const, label: 'Home' },
@@ -116,6 +136,29 @@ export default function App() {
       </View>
     </SafeAreaView>
   );
+}
+
+async function registerForPushNotifications(userId: string) {
+  if (!Notifications.getDevicePushTokenAsync || !Constants.isDevice) {
+    return;
+  }
+  const permissions = await Notifications.getPermissionsAsync();
+  let status = permissions.status;
+  if (status !== Notifications.PermissionStatus.GRANTED) {
+    status = (await Notifications.requestPermissionsAsync()).status;
+  }
+  if (status !== Notifications.PermissionStatus.GRANTED) {
+    return;
+  }
+  if (Platform.OS === 'android') {
+    await Notifications.setNotificationChannelAsync('default', {
+      name: 'default',
+      importance: Notifications.AndroidImportance.HIGH
+    });
+  }
+  const projectId = Constants.expoConfig?.extra?.eas?.projectId;
+  const token = (await Notifications.getExpoPushTokenAsync({ projectId })).data;
+  await api.registerDeviceToken({ userId, token, platform: Platform.OS });
 }
 
 function HomeScreen({ currentUser, onUserChanged, onLogout }: {

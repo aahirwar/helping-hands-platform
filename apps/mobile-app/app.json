@@ -49,6 +49,7 @@
           "locationAlwaysAndWhenInUsePermission": "Allow Helping Hands to use your location to place and find local aid requests."
         }
       ],
+      "expo-notifications",
       "./plugins/withGoogleMapsApiKey",
       "expo-font"
     ]

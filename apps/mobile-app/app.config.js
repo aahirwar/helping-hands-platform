@@ -8,7 +8,11 @@ module.exports = {
     ...appJson.expo,
     extra: {
       ...appJson.expo.extra,
-      googleMapsApiKey
+      googleMapsApiKey,
+      eas: {
+        ...appJson.expo.extra?.eas,
+        projectId: process.env.EXPO_PROJECT_ID
+      }
     },
     plugins: appJson.expo.plugins.map((plugin) =>
       plugin === './plugins/withGoogleMapsApiKey'

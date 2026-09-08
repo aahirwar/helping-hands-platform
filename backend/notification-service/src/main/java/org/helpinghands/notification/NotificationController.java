@@ -49,6 +49,12 @@ class NotificationController {
         return service.processDueJobs(request == null || request.limit() == null ? 25 : request.limit());
     }
 
+    @PostMapping("/notifications/devices")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void registerDevice(@Valid @RequestBody DeviceTokenRegistrationRequest request) {
+        service.registerDeviceToken(request);
+    }
+
     @PostMapping("/notifications/webhooks/delivery")
     DeliveryLog deliveryWebhook(@Valid @RequestBody DeliveryWebhookRequest request) {
         return service.recordDelivery(request);

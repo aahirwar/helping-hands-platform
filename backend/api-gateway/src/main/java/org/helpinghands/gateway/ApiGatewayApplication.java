@@ -233,6 +233,12 @@ class PlatformController {
         return notificationServiceClient.forward(HttpMethod.POST, "/api/v1/notifications/process", request);
     }
 
+    @PostMapping("/notifications/devices")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    ResponseEntity<JsonNode> registerNotificationDevice(@RequestBody JsonNode request) {
+        return notificationServiceClient.forward(HttpMethod.POST, "/api/v1/notifications/devices", request);
+    }
+
     @PostMapping("/notifications/webhooks/delivery")
     ResponseEntity<JsonNode> notificationDeliveryWebhook(@RequestBody JsonNode request) {
         return notificationServiceClient.forward(HttpMethod.POST, "/api/v1/notifications/webhooks/delivery", request);

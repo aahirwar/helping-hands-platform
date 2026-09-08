@@ -40,11 +40,28 @@ class NotificationRepository {
 
     Optional<Recipient> findRecipient(UUID userId) {
         return jdbc.query("""
-                SELECT u.id, u.display_name, u.phone, u.email, p.preferred_language, p.notification_channels, p.consent_contact
+                SELECT u.id, u.display_name, u.phone, u.email, d.token AS device_token,
+                       p.preferred_language, p.notification_channels, p.consent_contact
                 FROM users u
                 LEFT JOIN user_preferences p ON p.user_id = u.id
+                LEFT JOIN LATERAL (
+                    SELECT token
+                    FROM notification_device_tokens
+                    WHERE user_id = u.id AND active = TRUE
+                    ORDER BY updated_at DESC
+                    LIMIT 1
+                ) d ON TRUE
                 WHERE u.id = ?
                 """, recipientMapper(), userId).stream().findFirst();
+    }
+
+    void registerDeviceToken(DeviceTokenRegistrationRequest request) {
+        jdbc.update("""
+                INSERT INTO notification_device_tokens (user_id, token, platform, active, created_at, updated_at)
+                VALUES (?, ?, ?, TRUE, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+                ON CONFLICT (user_id, token)
+                DO UPDATE SET platform = EXCLUDED.platform, active = TRUE, updated_at = CURRENT_TIMESTAMP
+                """, request.userId(), request.token().trim(), request.platform().trim().toUpperCase());
     }
 
     Optional<NotificationTemplate> findTemplate(String templateKey, Channel channel, String language) {
@@ -227,7 +244,7 @@ class NotificationRepository {
                     rs.getString("display_name"),
                     rs.getString("phone"),
                     rs.getString("email"),
-                    null,
+                    rs.getString("device_token"),
                     rs.getString("preferred_language") == null ? "en" : rs.getString("preferred_language"),
                     channels
             );

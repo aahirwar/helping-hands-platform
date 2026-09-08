@@ -123,6 +123,9 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     const message = await response.text();
     throw new Error(message || `Request failed with ${response.status}`);
   }
+  if (response.status === 204) {
+    return undefined as T;
+  }
   return response.json() as Promise<T>;
 }
 
@@ -192,5 +195,7 @@ export const api = {
     body: JSON.stringify({ status: 'APPROVED', reviewerId, notes: 'Field verified' })
   }),
   matchHelpers: (needId: string) => request<HelperMatch[]>(`/api/v1/needs/${needId}/matches`, { method: 'POST' }),
-  impactSummary: () => request<ImpactSummary>('/api/v1/impact/summary')
+  impactSummary: () => request<ImpactSummary>('/api/v1/impact/summary'),
+  registerDeviceToken: (body: { userId: string; token: string; platform: string }) =>
+    request<void>('/api/v1/notifications/devices', { method: 'POST', body: JSON.stringify(body) })
 };
