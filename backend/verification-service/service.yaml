@@ -7,6 +7,14 @@ responsibilities:
   - Manual review queues for ambiguous cases.
 data_owned:
   - verification_cases
+  - verification_documents
+  - verification_assignments
+  - verification_field_checks
+  - verification_evidence
+  - verification_audit_logs
+  - verification_domain_events
 events_published:
+  - VerificationRequested
+  - VerificationAssigned
   - NeedVerified
   - NeedRejected

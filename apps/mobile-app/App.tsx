@@ -2,7 +2,7 @@ import { StatusBar } from 'expo-status-bar';
 import * as Location from 'expo-location';
 import * as Notifications from 'expo-notifications';
 import Constants from 'expo-constants';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -18,7 +18,7 @@ import {
   View
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import MapView, { MapPressEvent, Marker, Region } from 'react-native-maps';
+import MapView, { MapPressEvent, Marker, PROVIDER_GOOGLE, Region } from 'react-native-maps';
 import { api, Coordinates, HelperMatch, ImpactSummary, NeedCategory, NeedRequest, Role, Urgency, UserProfile } from './src/api';
 
 Notifications.setNotificationHandler({
@@ -469,7 +469,27 @@ function NeedsScreen({ needs, matches, onVerify, onMatch }: {
 }
 
 function NeedsMap({ needs }: { needs: NeedRequest[] }) {
+  const mapRef = useRef<MapView>(null);
   const mappedNeeds = needs.filter((need) => need.latitude != null && need.longitude != null);
+
+  useEffect(() => {
+    if (mappedNeeds.length > 0) {
+      if (mappedNeeds.length === 1) {
+        mapRef.current?.animateToRegion({
+          latitude: mappedNeeds[0].latitude!,
+          longitude: mappedNeeds[0].longitude!,
+          latitudeDelta: 0.08,
+          longitudeDelta: 0.08
+        }, 1000);
+      } else {
+        mapRef.current?.fitToCoordinates(
+          mappedNeeds.map(n => ({ latitude: n.latitude!, longitude: n.longitude! })),
+          { edgePadding: { top: 50, right: 50, bottom: 50, left: 50 }, animated: true }
+        );
+      }
+    }
+  }, [mappedNeeds.length]);
+
   if (mappedNeeds.length === 0) {
     return null;
   }
@@ -478,6 +498,8 @@ function NeedsMap({ needs }: { needs: NeedRequest[] }) {
     <View style={styles.mapCard}>
       <Text style={styles.panelTitle}>Needs near you</Text>
       <MapView
+        ref={mapRef}
+        provider={Platform.OS === 'android' ? PROVIDER_GOOGLE : undefined}
         style={styles.map}
         initialRegion={{
           latitude: first.latitude!,
@@ -503,13 +525,17 @@ function LocationPicker({ value, onChange }: {
   value: LocationSelection | null;
   onChange: (selection: LocationSelection) => void;
 }) {
+  const mapRef = useRef<MapView>(null);
   const [region, setRegion] = useState<Region>(
     value ? { ...value, latitudeDelta: 0.08, longitudeDelta: 0.08 } : defaultRegion
   );
   const [locating, setLocating] = useState(false);
 
   async function selectLocation(coordinates: Coordinates) {
-    setRegion((current) => ({ ...current, ...coordinates }));
+    const nextRegion = { ...region, ...coordinates };
+    setRegion(nextRegion);
+    mapRef.current?.animateToRegion(nextRegion, 1000);
+
     try {
       const places = await Location.reverseGeocodeAsync(coordinates);
       const place = places[0];
@@ -605,7 +631,13 @@ function LocationPicker({ value, onChange }: {
           <Text style={styles.smallButtonText}>{locating ? 'Locating' : 'Use current'}</Text>
         </Pressable>
       </View>
-      <MapView style={styles.map} initialRegion={region} onPress={onMapPress}>
+      <MapView
+        ref={mapRef}
+        provider={Platform.OS === 'android' ? PROVIDER_GOOGLE : undefined}
+        style={styles.map}
+        initialRegion={region}
+        onPress={onMapPress}
+      >
         {value && <Marker coordinate={value} />}
       </MapView>
       <Text style={styles.muted}>

@@ -19,3 +19,5 @@ services:
     base-url: http://localhost:8183
   notification-service:
     base-url: http://localhost:8188
+  verification-service:
+    base-url: http://localhost:8184

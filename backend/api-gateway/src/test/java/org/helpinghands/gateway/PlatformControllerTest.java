@@ -41,6 +41,9 @@ class PlatformControllerTest {
     @MockBean
     private NotificationServiceClient notificationServiceClient;
 
+    @MockBean
+    private VerificationServiceClient verificationServiceClient;
+
     @Test
     @DisplayName("GET /api/v1/health should return UP status")
     void testHealthEndpoint() throws Exception {

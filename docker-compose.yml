@@ -90,6 +90,7 @@ services:
       USER_SERVICE_URL: http://user-service:8181
       NEED_MANAGEMENT_SERVICE_URL: http://need-management-service:8183
       NOTIFICATION_SERVICE_URL: http://notification-service:8188
+      VERIFICATION_SERVICE_URL: http://verification-service:8184
       PORT: 8180
     ports:
       - "8180:8180"

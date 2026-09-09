@@ -73,6 +73,149 @@ paths:
       responses:
         '202':
           description: Verification accepted.
+  /api/v1/verifications:
+    post:
+      tags: [Verification]
+      summary: Create a verification case.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateVerificationRequest'
+      responses:
+        '201':
+          description: Verification case created.
+    get:
+      tags: [Verification]
+      summary: List verification cases.
+      parameters:
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [IN_REVIEW, APPROVED, REJECTED]
+      responses:
+        '200':
+          description: Verification cases returned.
+  /api/v1/verifications/{caseId}:
+    get:
+      tags: [Verification]
+      summary: Get a verification case with its audit trail and evidence.
+      parameters:
+        - $ref: '#/components/parameters/CaseId'
+      responses:
+        '200':
+          description: Verification case returned.
+  /api/v1/verifications/{caseId}/documents:
+    post:
+      tags: [Verification]
+      summary: Add a document for validation.
+      parameters:
+        - $ref: '#/components/parameters/CaseId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AddDocumentRequest'
+      responses:
+        '201':
+          description: Document accepted for review.
+  /api/v1/verifications/{caseId}/documents/{documentId}:
+    patch:
+      tags: [Verification]
+      summary: Validate a verification document.
+      parameters:
+        - $ref: '#/components/parameters/CaseId'
+        - name: documentId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DocumentReviewRequest'
+      responses:
+        '200':
+          description: Document review recorded.
+  /api/v1/verifications/{caseId}/assign:
+    post:
+      tags: [Verification]
+      summary: Assign a community verifier.
+      parameters:
+        - $ref: '#/components/parameters/CaseId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AssignVerifierRequest'
+      responses:
+        '200':
+          description: Verifier assigned.
+  /api/v1/verifications/{caseId}/field-checks:
+    post:
+      tags: [Verification]
+      summary: Record a field verification result.
+      parameters:
+        - $ref: '#/components/parameters/CaseId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FieldCheckRequest'
+      responses:
+        '200':
+          description: Field check recorded.
+  /api/v1/verifications/{caseId}/evidence:
+    post:
+      tags: [Verification]
+      summary: Add verification evidence.
+      parameters:
+        - $ref: '#/components/parameters/CaseId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EvidenceRequest'
+      responses:
+        '201':
+          description: Evidence recorded.
+  /api/v1/verifications/{caseId}/decision:
+    patch:
+      tags: [Verification]
+      summary: Approve or reject a verification case.
+      parameters:
+        - $ref: '#/components/parameters/CaseId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VerificationDecisionRequest'
+      responses:
+        '200':
+          description: Verification decision recorded.
+  /api/v1/verifications/{caseId}/escalate:
+    post:
+      tags: [Verification]
+      summary: Escalate a verification case when its SLA is at risk.
+      parameters:
+        - $ref: '#/components/parameters/CaseId'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EscalateVerificationRequest'
+      responses:
+        '200':
+          description: Verification case escalated.
   /api/v1/needs/{needId}/matches:
     post:
       tags: [Matching]
@@ -113,6 +256,12 @@ components:
   parameters:
     NeedId:
       name: needId
+      in: path
+      required: true
+      schema:
+        type: string
+    CaseId:
+      name: caseId
       in: path
       required: true
       schema:
@@ -195,4 +344,94 @@ components:
         reviewerId:
           type: string
         notes:
+          type: string
+    CreateVerificationRequest:
+      type: object
+      required: [subjectType, subjectId, verificationType]
+      properties:
+        subjectType:
+          type: string
+        subjectId:
+          type: string
+        verificationType:
+          type: string
+          enum: [IDENTITY, DOCUMENT, COMMUNITY, NEED]
+        requestedBy:
+          type: string
+        priority:
+          type: string
+          enum: [LOW, NORMAL, HIGH, CRITICAL]
+        documents:
+          type: array
+          items:
+            $ref: '#/components/schemas/AddDocumentRequest'
+        notes:
+          type: string
+    AddDocumentRequest:
+      type: object
+      required: [documentType, documentUri]
+      properties:
+        documentType:
+          type: string
+        documentUri:
+          type: string
+    DocumentReviewRequest:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [PENDING, VALID, INVALID, NEEDS_MORE_INFO]
+        reviewerId:
+          type: string
+        notes:
+          type: string
+    AssignVerifierRequest:
+      type: object
+      required: [verifierId]
+      properties:
+        verifierId:
+          type: string
+    FieldCheckRequest:
+      type: object
+      required: [outcome]
+      properties:
+        verifierId:
+          type: string
+        outcome:
+          type: string
+          enum: [PASSED, FAILED, INCONCLUSIVE]
+        notes:
+          type: string
+        location:
+          type: string
+    EvidenceRequest:
+      type: object
+      required: [evidenceType, evidenceUri]
+      properties:
+        evidenceType:
+          type: string
+        evidenceUri:
+          type: string
+        submittedBy:
+          type: string
+        notes:
+          type: string
+    VerificationDecisionRequest:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [IN_REVIEW, APPROVED, REJECTED]
+        reviewerId:
+          type: string
+        notes:
+          type: string
+    EscalateVerificationRequest:
+      type: object
+      properties:
+        actorId:
+          type: string
+        reason:
           type: string

@@ -52,12 +52,15 @@ class PlatformController {
     private final UserServiceClient userServiceClient;
     private final NeedServiceClient needServiceClient;
     private final NotificationServiceClient notificationServiceClient;
+    private final VerificationServiceClient verificationServiceClient;
 
-    PlatformController(PlatformRepository repository, UserServiceClient userServiceClient, NeedServiceClient needServiceClient, NotificationServiceClient notificationServiceClient) {
+    PlatformController(PlatformRepository repository, UserServiceClient userServiceClient, NeedServiceClient needServiceClient,
+                      NotificationServiceClient notificationServiceClient, VerificationServiceClient verificationServiceClient) {
         this.repository = repository;
         this.userServiceClient = userServiceClient;
         this.needServiceClient = needServiceClient;
         this.notificationServiceClient = notificationServiceClient;
+        this.verificationServiceClient = verificationServiceClient;
     }
 
     @GetMapping("/health")
@@ -209,6 +212,62 @@ class PlatformController {
     @GetMapping("/impact/summary")
     ResponseEntity<JsonNode> impactSummary() {
         return needServiceClient.forward(HttpMethod.GET, "/api/v1/impact/summary", null);
+    }
+
+    @PostMapping("/verifications")
+    @ResponseStatus(HttpStatus.CREATED)
+    ResponseEntity<JsonNode> createVerification(@RequestBody JsonNode request) {
+        return verificationServiceClient.forward(HttpMethod.POST, "/api/v1/verifications", request);
+    }
+
+    @GetMapping("/verifications")
+    ResponseEntity<JsonNode> listVerifications(@RequestParam(name = "status", required = false) String status) {
+        String query = status == null || status.isBlank() ? "" : "?status=" + status;
+        return verificationServiceClient.forward(HttpMethod.GET, "/api/v1/verifications" + query, null);
+    }
+
+    @GetMapping("/verifications/{caseId}")
+    ResponseEntity<JsonNode> getVerification(@PathVariable("caseId") UUID caseId) {
+        return verificationServiceClient.forward(HttpMethod.GET, "/api/v1/verifications/" + caseId, null);
+    }
+
+    @PostMapping("/verifications/{caseId}/documents")
+    ResponseEntity<JsonNode> addVerificationDocument(@PathVariable("caseId") UUID caseId, @RequestBody JsonNode request) {
+        return verificationServiceClient.forward(HttpMethod.POST, "/api/v1/verifications/" + caseId + "/documents", request);
+    }
+
+    @PatchMapping("/verifications/{caseId}/documents/{documentId}")
+    ResponseEntity<JsonNode> reviewVerificationDocument(@PathVariable("caseId") UUID caseId,
+                                                        @PathVariable("documentId") UUID documentId,
+                                                        @RequestBody JsonNode request) {
+        return verificationServiceClient.forward(HttpMethod.PATCH,
+                "/api/v1/verifications/" + caseId + "/documents/" + documentId, request);
+    }
+
+    @PostMapping("/verifications/{caseId}/assign")
+    ResponseEntity<JsonNode> assignVerifier(@PathVariable("caseId") UUID caseId, @RequestBody JsonNode request) {
+        return verificationServiceClient.forward(HttpMethod.POST, "/api/v1/verifications/" + caseId + "/assign", request);
+    }
+
+    @PostMapping("/verifications/{caseId}/field-checks")
+    ResponseEntity<JsonNode> addFieldCheck(@PathVariable("caseId") UUID caseId, @RequestBody JsonNode request) {
+        return verificationServiceClient.forward(HttpMethod.POST, "/api/v1/verifications/" + caseId + "/field-checks", request);
+    }
+
+    @PostMapping("/verifications/{caseId}/evidence")
+    ResponseEntity<JsonNode> addVerificationEvidence(@PathVariable("caseId") UUID caseId, @RequestBody JsonNode request) {
+        return verificationServiceClient.forward(HttpMethod.POST, "/api/v1/verifications/" + caseId + "/evidence", request);
+    }
+
+    @PatchMapping("/verifications/{caseId}/decision")
+    ResponseEntity<JsonNode> decideVerification(@PathVariable("caseId") UUID caseId, @RequestBody JsonNode request) {
+        return verificationServiceClient.forward(HttpMethod.PATCH, "/api/v1/verifications/" + caseId + "/decision", request);
+    }
+
+    @PostMapping("/verifications/{caseId}/escalate")
+    ResponseEntity<JsonNode> escalateVerification(@PathVariable("caseId") UUID caseId,
+                                                   @RequestBody(required = false) JsonNode request) {
+        return verificationServiceClient.forward(HttpMethod.POST, "/api/v1/verifications/" + caseId + "/escalate", request);
     }
 
     @PostMapping("/notifications/events")
@@ -427,5 +486,29 @@ class NotificationServiceClient {
                             .headers(response.getHeaders())
                             .body(responseBody);
                 });
+    }
+}
+
+@Component
+class VerificationServiceClient {
+    private static final Logger log = LoggerFactory.getLogger(VerificationServiceClient.class);
+    private final RestClient restClient;
+
+    VerificationServiceClient(@Value("${services.verification-service.base-url}") String baseUrl, RestClient.Builder builder) {
+        this.restClient = builder.baseUrl(baseUrl).build();
+    }
+
+    ResponseEntity<JsonNode> forward(HttpMethod method, String path, Object body) {
+        log.info("forwarding request to verification-service path: {}, method: {}, body: {}", path, method, body);
+        if (body == null) {
+            return restClient.method(method).uri(path).exchange((request, response) -> {
+                JsonNode responseBody = response.bodyTo(JsonNode.class);
+                return ResponseEntity.status(response.getStatusCode()).headers(response.getHeaders()).body(responseBody);
+            });
+        }
+        return restClient.method(method).uri(path).body(body).exchange((request, response) -> {
+            JsonNode responseBody = response.bodyTo(JsonNode.class);
+            return ResponseEntity.status(response.getStatusCode()).headers(response.getHeaders()).body(responseBody);
+        });
     }
 }
