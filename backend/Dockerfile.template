@@ -2,7 +2,7 @@
 # -----------------------------------------------------------------------------
 # Stage 1: Build stage with Maven and Eclipse Temurin JDK 17
 # -----------------------------------------------------------------------------
-FROM maven:3.9-eclipse-temurin-17-alpine AS builder
+FROM maven:3.9-eclipse-temurin-17-jammy AS builder
 WORKDIR /workspace
 
 # Copy parent POM and sub-module POMs to leverage Docker cache for dependencies
@@ -28,7 +28,7 @@ RUN mvn clean package -pl backend/${SERVICE_NAME} -am -DskipTests
 # -----------------------------------------------------------------------------
 # Stage 2: Lightweight Runtime Stage
 # -----------------------------------------------------------------------------
-FROM eclipse-temurin:17-jre-alpine AS runner
+FROM eclipse-temurin:17-jre-jammy AS runner
 WORKDIR /app
 
 RUN addgroup -S appgroup && adduser -S appuser -G appgroup

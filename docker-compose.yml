@@ -1,5 +1,3 @@
-version: '3.8'
-
 networks:
   helping-hands-net:
     driver: bridge
@@ -75,8 +73,10 @@ services:
   # ============================================================================
   api-gateway:
     build:
-      context: ./backend/api-gateway
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: backend/Dockerfile.template
+      args:
+        SERVICE_NAME: api-gateway
     image: helpinghands/api-gateway:0.1.0-SNAPSHOT
     container_name: hh-api-gateway
     restart: always
@@ -102,8 +102,10 @@ services:
   # ============================================================================
   user-service:
     build:
-      context: ./backend/user-service
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: backend/Dockerfile.template
+      args:
+        SERVICE_NAME: user-service
     image: helpinghands/user-service:0.1.0-SNAPSHOT
     container_name: hh-user-service
     restart: always
@@ -122,8 +124,10 @@ services:
 
   need-management-service:
     build:
-      context: ./backend/need-management-service
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: backend/Dockerfile.template
+      args:
+        SERVICE_NAME: need-management-service
     image: helpinghands/need-management-service:0.1.0-SNAPSHOT
     container_name: hh-need-management-service
     restart: always
@@ -142,8 +146,10 @@ services:
 
   verification-service:
     build:
-      context: ./backend/verification-service
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: backend/Dockerfile.template
+      args:
+        SERVICE_NAME: verification-service
     image: helpinghands/verification-service:0.1.0-SNAPSHOT
     container_name: hh-verification-service
     restart: always
@@ -162,8 +168,10 @@ services:
 
   matching-engine:
     build:
-      context: ./backend/matching-engine
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: backend/Dockerfile.template
+      args:
+        SERVICE_NAME: matching-engine
     image: helpinghands/matching-engine:0.1.0-SNAPSHOT
     container_name: hh-matching-engine
     restart: always
@@ -184,8 +192,10 @@ services:
 
   trust-fraud-service:
     build:
-      context: ./backend/trust-fraud-service
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: backend/Dockerfile.template
+      args:
+        SERVICE_NAME: trust-fraud-service
     image: helpinghands/trust-fraud-service:0.1.0-SNAPSHOT
     container_name: hh-trust-fraud-service
     restart: always
@@ -204,8 +214,10 @@ services:
 
   fulfillment-service:
     build:
-      context: ./backend/fulfillment-service
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: backend/Dockerfile.template
+      args:
+        SERVICE_NAME: fulfillment-service
     image: helpinghands/fulfillment-service:0.1.0-SNAPSHOT
     container_name: hh-fulfillment-service
     restart: always
@@ -224,8 +236,10 @@ services:
 
   notification-service:
     build:
-      context: ./backend/notification-service
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: backend/Dockerfile.template
+      args:
+        SERVICE_NAME: notification-service
     image: helpinghands/notification-service:0.1.0-SNAPSHOT
     container_name: hh-notification-service
     restart: always
@@ -244,8 +258,10 @@ services:
 
   impact-service:
     build:
-      context: ./backend/impact-service
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: backend/Dockerfile.template
+      args:
+        SERVICE_NAME: impact-service
     image: helpinghands/impact-service:0.1.0-SNAPSHOT
     container_name: hh-impact-service
     restart: always
