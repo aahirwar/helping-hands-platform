@@ -1,5 +1,21 @@
 package org.helpinghands.needs;
 
+import org.helpinghands.needs.model.Commitment;
+import org.helpinghands.needs.model.CommitmentStatus;
+import org.helpinghands.needs.model.CreateCommitmentRequest;
+import org.helpinghands.needs.model.CreateNeedRequest;
+import org.helpinghands.needs.model.FulfillmentRecord;
+import org.helpinghands.needs.model.HelperMatch;
+import org.helpinghands.needs.model.NeedAuditLog;
+import org.helpinghands.needs.model.NeedCategory;
+import org.helpinghands.needs.model.NeedDomainEvent;
+import org.helpinghands.needs.model.NeedRequest;
+import org.helpinghands.needs.model.NeedStatus;
+import org.helpinghands.needs.model.Role;
+import org.helpinghands.needs.model.Urgency;
+import org.helpinghands.needs.model.UserProfile;
+import org.helpinghands.needs.repository.NeedRepository;
+import org.helpinghands.needs.service.NeedService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;

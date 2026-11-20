@@ -1,5 +1,15 @@
 package org.helpinghands.needs;
 
+import org.helpinghands.needs.model.Commitment;
+import org.helpinghands.needs.model.CommitmentStatus;
+import org.helpinghands.needs.model.FulfillmentRecord;
+import org.helpinghands.needs.model.FulfillmentStatus;
+import org.helpinghands.needs.model.NeedCategory;
+import org.helpinghands.needs.model.NeedRequest;
+import org.helpinghands.needs.model.NeedStatus;
+import org.helpinghands.needs.model.Role;
+import org.helpinghands.needs.model.Urgency;
+import org.helpinghands.needs.repository.NeedRepository;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;

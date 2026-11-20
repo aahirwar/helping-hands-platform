@@ -1,6 +1,15 @@
 package org.helpinghands.needs;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import org.helpinghands.needs.controller.NeedController;
+import org.helpinghands.needs.model.CreateNeedRequest;
+import org.helpinghands.needs.model.ImpactSummary;
+import org.helpinghands.needs.model.NeedCategory;
+import org.helpinghands.needs.model.NeedRequest;
+import org.helpinghands.needs.model.NeedSearch;
+import org.helpinghands.needs.model.NeedStatus;
+import org.helpinghands.needs.model.Urgency;
+import org.helpinghands.needs.service.NeedService;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;

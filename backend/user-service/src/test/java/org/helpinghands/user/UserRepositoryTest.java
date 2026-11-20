@@ -1,5 +1,13 @@
 package org.helpinghands.user;
 
+import org.helpinghands.user.model.KycDocument;
+import org.helpinghands.user.model.KycDocumentType;
+import org.helpinghands.user.model.KycStatus;
+import org.helpinghands.user.model.OnboardingStatus;
+import org.helpinghands.user.model.Preferences;
+import org.helpinghands.user.model.Role;
+import org.helpinghands.user.model.UserProfile;
+import org.helpinghands.user.repository.UserRepository;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
