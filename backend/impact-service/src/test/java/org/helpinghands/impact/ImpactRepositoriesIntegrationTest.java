@@ -1,5 +1,25 @@
 package org.helpinghands.impact;
 
+import org.helpinghands.impact.model.AuditEntry;
+import org.helpinghands.impact.model.ContributionRecord;
+import org.helpinghands.impact.model.ImpactEvent;
+import org.helpinghands.impact.model.ImpactGoal;
+import org.helpinghands.impact.model.ImpactReport;
+import org.helpinghands.impact.model.MetricCatalogEntry;
+import org.helpinghands.impact.model.MetricSnapshot;
+import org.helpinghands.impact.model.OutcomeRecord;
+import org.helpinghands.impact.model.OutcomeStatus;
+import org.helpinghands.impact.model.Period;
+import org.helpinghands.impact.model.PublishedMetric;
+import org.helpinghands.impact.repository.AuditRepository;
+import org.helpinghands.impact.repository.ContributionRepository;
+import org.helpinghands.impact.repository.GoalRepository;
+import org.helpinghands.impact.repository.ImpactEventRepository;
+import org.helpinghands.impact.repository.MetricCatalogRepository;
+import org.helpinghands.impact.repository.MetricSnapshotRepository;
+import org.helpinghands.impact.repository.OutcomeRepository;
+import org.helpinghands.impact.repository.PublishedMetricRepository;
+import org.helpinghands.impact.repository.ReportRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;

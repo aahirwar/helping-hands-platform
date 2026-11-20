@@ -1,6 +1,24 @@
 package org.helpinghands.user;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import org.helpinghands.user.model.ActivityLog;
+import org.helpinghands.user.model.CreateSessionRequest;
+import org.helpinghands.user.model.CreateUserRequest;
+import org.helpinghands.user.model.DomainEvent;
+import org.helpinghands.user.model.KycDocument;
+import org.helpinghands.user.model.KycDocumentType;
+import org.helpinghands.user.model.KycStatus;
+import org.helpinghands.user.model.OnboardingStatus;
+import org.helpinghands.user.model.Preferences;
+import org.helpinghands.user.model.Role;
+import org.helpinghands.user.model.SessionChannel;
+import org.helpinghands.user.model.SubmitKycDocumentRequest;
+import org.helpinghands.user.model.UserProfile;
+import org.helpinghands.user.model.UserSession;
+import org.helpinghands.user.model.UserSummary;
+import org.helpinghands.user.model.VerifySessionRequest;
+import org.helpinghands.user.repository.UserRepository;
+import org.helpinghands.user.service.UserService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
