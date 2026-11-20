@@ -1,5 +1,12 @@
-package org.helpinghands.gateway;
+package org.helpinghands.gateway.repository;
 
+import org.helpinghands.gateway.model.ImpactSummary;
+import org.helpinghands.gateway.model.NeedCategory;
+import org.helpinghands.gateway.model.NeedRequest;
+import org.helpinghands.gateway.model.NeedStatus;
+import org.helpinghands.gateway.model.Role;
+import org.helpinghands.gateway.model.Urgency;
+import org.helpinghands.gateway.model.UserProfile;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;

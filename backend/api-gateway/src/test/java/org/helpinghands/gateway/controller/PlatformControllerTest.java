@@ -1,7 +1,12 @@
-package org.helpinghands.gateway;
+package org.helpinghands.gateway.controller;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import org.helpinghands.gateway.client.NeedServiceClient;
+import org.helpinghands.gateway.client.NotificationServiceClient;
+import org.helpinghands.gateway.client.UserServiceClient;
+import org.helpinghands.gateway.client.VerificationServiceClient;
+import org.helpinghands.gateway.repository.PlatformRepository;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
@@ -17,8 +22,10 @@ import java.util.UUID;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(PlatformController.class)
 class PlatformControllerTest {
