@@ -69,33 +69,75 @@ helping-hands-platform/
 - Legal assistance: legal advice, court representation, and documentation.
 - Livelihood support: job assistance, skill training, and small business support.
 
-## Local Infrastructure
+## Local Docker Testing on macOS
 
-Copy the example environment file before running local services:
+Install Docker Desktop for Mac, open it, and wait until the Docker engine is
+running:
+
+```bash
+docker version
+docker compose version
+```
+
+From the repository root, copy the example environment file:
 
 ```bash
 cp .env.example .env
 ```
 
-Start storage dependencies:
+Build and start the local Docker stack from the repository root:
 
 ```bash
-cd infra/docker
+docker compose config --quiet
+docker compose build --parallel
 docker compose up -d
+docker compose ps
 ```
 
-This starts:
+This starts PostgreSQL, Redis, MinIO, the API gateway, and all backend
+services. Database tables are initialized automatically.
 
 - PostgreSQL on `localhost:5432`
 - Redis on `localhost:6379`
 - MinIO object storage on `localhost:9000`
 - MinIO console on `localhost:9001`
 
-Apply the starter database schema:
+Check service health:
 
 ```bash
-psql postgresql://postgres:admin@localhost:5432/helping_hands -f ../../data/postgres/schema.sql
+curl http://localhost:8180/api/v1/health
+curl http://localhost:8181/api/v1/health
+curl http://localhost:8183/api/v1/health
+curl http://localhost:8184/api/v1/health
+curl http://localhost:8185/api/v1/health
+curl http://localhost:8186/api/v1/health
+curl http://localhost:8187/api/v1/health
+curl http://localhost:8188/api/v1/health
+curl http://localhost:8189/api/v1/health
 ```
+
+View logs while testing:
+
+```bash
+docker compose logs -f --tail=100 api-gateway
+docker compose logs -f verification-service
+```
+
+Stop the stack:
+
+```bash
+docker compose down
+```
+
+Reset containers and local database/storage data:
+
+```bash
+docker compose down -v
+```
+
+If Docker cannot connect to its daemon, start Docker Desktop and retry. The
+provided Java and Maven images support standard macOS arm64 and amd64 hosts.
+
 
 ## API Contract
 

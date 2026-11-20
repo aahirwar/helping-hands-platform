@@ -2,11 +2,12 @@ import { StatusBar } from 'expo-status-bar';
 import * as Location from 'expo-location';
 import * as Notifications from 'expo-notifications';
 import Constants from 'expo-constants';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
   FlatList,
+  Image,
   Pressable,
   Platform,
   SafeAreaView,
@@ -17,7 +18,7 @@ import {
   View
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import MapView, { MapPressEvent, Marker, Region } from 'react-native-maps';
+import MapView, { MapPressEvent, Marker, PROVIDER_GOOGLE, Region } from 'react-native-maps';
 import { api, Coordinates, HelperMatch, ImpactSummary, NeedCategory, NeedRequest, Role, Urgency, UserProfile } from './src/api';
 
 Notifications.setNotificationHandler({
@@ -93,9 +94,12 @@ export default function App() {
     <SafeAreaView style={styles.screen}>
       <StatusBar style="dark" />
       <View style={styles.header}>
-        <View>
-          <Text style={styles.title}>Helping Hands</Text>
-          <Text style={styles.subtitle}>Local aid coordination</Text>
+        <View style={styles.headerTitleRow}>
+          <Image source={require('./assets/images/logo.png')} style={styles.logo} resizeMode="contain" />
+          <View>
+            <Text style={styles.title}>Helping Hands</Text>
+            <Text style={styles.subtitle}>Aid coordination</Text>
+          </View>
         </View>
         <Pressable style={styles.iconButton} onPress={refresh} disabled={loading}>
           {loading ? <ActivityIndicator color="#17403b" /> : <Ionicons name="refresh" size={22} color="#17403b" />}
@@ -465,7 +469,27 @@ function NeedsScreen({ needs, matches, onVerify, onMatch }: {
 }
 
 function NeedsMap({ needs }: { needs: NeedRequest[] }) {
+  const mapRef = useRef<MapView>(null);
   const mappedNeeds = needs.filter((need) => need.latitude != null && need.longitude != null);
+
+  useEffect(() => {
+    if (mappedNeeds.length > 0) {
+      if (mappedNeeds.length === 1) {
+        mapRef.current?.animateToRegion({
+          latitude: mappedNeeds[0].latitude!,
+          longitude: mappedNeeds[0].longitude!,
+          latitudeDelta: 0.08,
+          longitudeDelta: 0.08
+        }, 1000);
+      } else {
+        mapRef.current?.fitToCoordinates(
+          mappedNeeds.map(n => ({ latitude: n.latitude!, longitude: n.longitude! })),
+          { edgePadding: { top: 50, right: 50, bottom: 50, left: 50 }, animated: true }
+        );
+      }
+    }
+  }, [mappedNeeds.length]);
+
   if (mappedNeeds.length === 0) {
     return null;
   }
@@ -474,6 +498,8 @@ function NeedsMap({ needs }: { needs: NeedRequest[] }) {
     <View style={styles.mapCard}>
       <Text style={styles.panelTitle}>Needs near you</Text>
       <MapView
+        ref={mapRef}
+        provider={Platform.OS === 'android' ? PROVIDER_GOOGLE : undefined}
         style={styles.map}
         initialRegion={{
           latitude: first.latitude!,
@@ -499,13 +525,17 @@ function LocationPicker({ value, onChange }: {
   value: LocationSelection | null;
   onChange: (selection: LocationSelection) => void;
 }) {
+  const mapRef = useRef<MapView>(null);
   const [region, setRegion] = useState<Region>(
     value ? { ...value, latitudeDelta: 0.08, longitudeDelta: 0.08 } : defaultRegion
   );
   const [locating, setLocating] = useState(false);
 
   async function selectLocation(coordinates: Coordinates) {
-    setRegion((current) => ({ ...current, ...coordinates }));
+    const nextRegion = { ...region, ...coordinates };
+    setRegion(nextRegion);
+    mapRef.current?.animateToRegion(nextRegion, 1000);
+
     try {
       const places = await Location.reverseGeocodeAsync(coordinates);
       const place = places[0];
@@ -601,7 +631,13 @@ function LocationPicker({ value, onChange }: {
           <Text style={styles.smallButtonText}>{locating ? 'Locating' : 'Use current'}</Text>
         </Pressable>
       </View>
-      <MapView style={styles.map} initialRegion={region} onPress={onMapPress}>
+      <MapView
+        ref={mapRef}
+        provider={Platform.OS === 'android' ? PROVIDER_GOOGLE : undefined}
+        style={styles.map}
+        initialRegion={region}
+        onPress={onMapPress}
+      >
         {value && <Marker coordinate={value} />}
       </MapView>
       <Text style={styles.muted}>
@@ -710,9 +746,11 @@ function SmallButton({ icon, label, onPress }: { icon: keyof typeof Ionicons.gly
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: '#f7f6f0' },
-  header: { paddingHorizontal: 20, paddingTop: 18, paddingBottom: 14, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  title: { fontSize: 28, fontWeight: '800', color: '#17403b' },
-  subtitle: { color: '#6f746d', marginTop: 2 },
+  header: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 10, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  headerTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  logo: { width: 44, height: 44 },
+  title: { fontSize: 22, fontWeight: '900', color: '#17403b' },
+  subtitle: { color: '#6f746d', fontSize: 12, marginTop: -2 },
   iconButton: { width: 44, height: 44, borderRadius: 8, borderWidth: 1, borderColor: '#d8d5c9', alignItems: 'center', justifyContent: 'center' },
   content: { flex: 1 },
   stack: { padding: 16, gap: 14 },

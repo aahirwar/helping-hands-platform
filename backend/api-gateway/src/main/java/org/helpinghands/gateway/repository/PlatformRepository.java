@@ -1,5 +1,17 @@
-package org.helpinghands.gateway;
+package org.helpinghands.gateway.repository;
 
+import org.helpinghands.gateway.model.Commitment;
+import org.helpinghands.gateway.model.CommitmentStatus;
+import org.helpinghands.gateway.model.FulfillmentRecord;
+import org.helpinghands.gateway.model.FulfillmentStatus;
+import org.helpinghands.gateway.model.ImpactSummary;
+import org.helpinghands.gateway.model.NeedCategory;
+import org.helpinghands.gateway.model.NeedRequest;
+import org.helpinghands.gateway.model.NeedStatus;
+import org.helpinghands.gateway.model.Role;
+import org.helpinghands.gateway.model.Urgency;
+import org.helpinghands.gateway.model.UserProfile;
+import org.helpinghands.gateway.model.VerificationCase;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.stereotype.Repository;
@@ -17,11 +29,11 @@ import java.util.UUID;
 public class PlatformRepository {
     private final JdbcTemplate jdbc;
 
-    PlatformRepository(JdbcTemplate jdbc) {
+    public PlatformRepository(JdbcTemplate jdbc) {
         this.jdbc = jdbc;
     }
 
-    void createUser(UserProfile user) {
+    public void createUser(UserProfile user) {
         jdbc.update(connection -> {
             PreparedStatement statement = connection.prepareStatement("""
                     INSERT INTO users (id, role, display_name, phone, email, locality, help_areas, trust_score, created_at)
@@ -40,7 +52,7 @@ public class PlatformRepository {
         });
     }
 
-    List<UserProfile> listUsers() {
+    public List<UserProfile> listUsers() {
         return jdbc.query("""
                 SELECT id, role, display_name, phone, email, locality, help_areas, trust_score, created_at
                 FROM users
@@ -48,12 +60,12 @@ public class PlatformRepository {
                 """, userMapper());
     }
 
-    boolean userExists(UUID id) {
+    public boolean userExists(UUID id) {
         Boolean exists = jdbc.queryForObject("SELECT COUNT(*) > 0 FROM users WHERE id = ?", Boolean.class, id);
         return Boolean.TRUE.equals(exists);
     }
 
-    void createNeed(NeedRequest need) {
+    public void createNeed(NeedRequest need) {
         jdbc.update(connection -> {
             PreparedStatement statement = connection.prepareStatement("""
                     INSERT INTO need_requests (id, beneficiary_id, category, description, urgency, locality, status, documents, latitude, longitude, available_from, created_at)
@@ -75,7 +87,7 @@ public class PlatformRepository {
         });
     }
 
-    List<NeedRequest> listNeeds() {
+    public List<NeedRequest> listNeeds() {
         return jdbc.query("""
                 SELECT id, beneficiary_id, category, description, urgency, locality, status, documents,
                        latitude, longitude, available_from, created_at
@@ -84,7 +96,7 @@ public class PlatformRepository {
                 """, needMapper());
     }
 
-    Optional<NeedRequest> findNeed(UUID id) {
+    public Optional<NeedRequest> findNeed(UUID id) {
         return jdbc.query("""
                 SELECT id, beneficiary_id, category, description, urgency, locality, status, documents,
                        latitude, longitude, available_from, created_at
@@ -93,16 +105,16 @@ public class PlatformRepository {
                 """, needMapper(), id).stream().findFirst();
     }
 
-    boolean needExists(UUID id) {
+    public boolean needExists(UUID id) {
         Boolean exists = jdbc.queryForObject("SELECT COUNT(*) > 0 FROM need_requests WHERE id = ?", Boolean.class, id);
         return Boolean.TRUE.equals(exists);
     }
 
-    void updateNeedStatus(UUID id, NeedStatus status) {
+    public void updateNeedStatus(UUID id, NeedStatus status) {
         jdbc.update("UPDATE need_requests SET status = ? WHERE id = ?", status.name(), id);
     }
 
-    void createVerificationCase(VerificationCase verificationCase) {
+    public void createVerificationCase(VerificationCase verificationCase) {
         jdbc.update("""
                 INSERT INTO verification_cases (id, subject_type, subject_id, status, reviewer_id, notes, created_at)
                 VALUES (?, ?, ?, ?, ?, ?, ?)
@@ -116,7 +128,7 @@ public class PlatformRepository {
                 Timestamp.from(verificationCase.createdAt()));
     }
 
-    void createCommitment(Commitment commitment) {
+    public void createCommitment(Commitment commitment) {
         jdbc.update("""
                 INSERT INTO commitments (id, need_id, helper_id, commitment_type, status, created_at)
                 VALUES (?, ?, ?, ?, ?, ?)
@@ -129,7 +141,7 @@ public class PlatformRepository {
                 Timestamp.from(commitment.createdAt()));
     }
 
-    List<UserProfile> listHelpers() {
+    public List<UserProfile> listHelpers() {
         return jdbc.query("""
                 SELECT id, role, display_name, phone, email, locality, help_areas, trust_score, created_at
                 FROM users
@@ -137,7 +149,7 @@ public class PlatformRepository {
                 """, userMapper());
     }
 
-    Optional<Commitment> findCommitment(UUID id) {
+    public Optional<Commitment> findCommitment(UUID id) {
         return jdbc.query("""
                 SELECT id, need_id, helper_id, commitment_type, status, created_at
                 FROM commitments
@@ -145,7 +157,7 @@ public class PlatformRepository {
                 """, commitmentMapper(), id).stream().findFirst();
     }
 
-    void createFulfillment(FulfillmentRecord fulfillment) {
+    public void createFulfillment(FulfillmentRecord fulfillment) {
         jdbc.update("""
                 INSERT INTO fulfillment_records (id, commitment_id, proof_uri, beneficiary_confirmed, status, closed_at)
                 VALUES (?, ?, ?, ?, ?, ?)
@@ -158,7 +170,7 @@ public class PlatformRepository {
                 timestampOrNull(fulfillment.closedAt()));
     }
 
-    Optional<FulfillmentRecord> findFulfillment(UUID id) {
+    public Optional<FulfillmentRecord> findFulfillment(UUID id) {
         return jdbc.query("""
                 SELECT id, commitment_id, proof_uri, beneficiary_confirmed, status, closed_at
                 FROM fulfillment_records
@@ -166,7 +178,7 @@ public class PlatformRepository {
                 """, fulfillmentMapper(), id).stream().findFirst();
     }
 
-    void updateFulfillment(FulfillmentRecord fulfillment) {
+    public void updateFulfillment(FulfillmentRecord fulfillment) {
         jdbc.update("""
                 UPDATE fulfillment_records
                 SET proof_uri = ?, beneficiary_confirmed = ?, status = ?, closed_at = ?
@@ -179,7 +191,7 @@ public class PlatformRepository {
                 fulfillment.id());
     }
 
-    ImpactSummary impactSummary() {
+    public ImpactSummary impactSummary() {
         Long totalUsers = jdbc.queryForObject("SELECT COUNT(*) FROM users", Long.class);
         Long totalNeeds = jdbc.queryForObject("SELECT COUNT(*) FROM need_requests", Long.class);
         Long verifiedNeeds = jdbc.queryForObject("""
