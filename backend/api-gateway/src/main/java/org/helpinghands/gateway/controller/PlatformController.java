@@ -1,6 +1,6 @@
 package org.helpinghands.gateway.controller;
 
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 import org.helpinghands.gateway.client.NeedServiceClient;
 import org.helpinghands.gateway.client.NotificationServiceClient;
 import org.helpinghands.gateway.client.UserServiceClient;

@@ -1,7 +1,7 @@
 package org.helpinghands.user.service;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 import org.helpinghands.user.model.ActivityLog;
 import org.helpinghands.user.model.Address;
 import org.helpinghands.user.model.AddressRequest;
@@ -329,7 +329,7 @@ public class UserService {
     private String payload(Map<String, ?> payload) {
         try {
             return objectMapper.writeValueAsString(payload);
-        } catch (JsonProcessingException exception) {
+        } catch (JacksonException exception) {
             throw new IllegalStateException("Unable to serialize domain event payload", exception);
         }
     }

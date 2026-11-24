@@ -7,7 +7,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.Map;
 
 @RestController
-@RequestMapping("/internal/fulfillment")
+@RequestMapping("/api/v1")
 public class FulfillmentHealthController {
 
     @GetMapping("/health")

@@ -1,6 +1,6 @@
 package org.helpinghands.user;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import org.helpinghands.user.model.ActivityLog;
 import org.helpinghands.user.model.CreateSessionRequest;
 import org.helpinghands.user.model.CreateUserRequest;

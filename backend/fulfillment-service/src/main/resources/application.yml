@@ -1,0 +1,6 @@
+spring:
+  application:
+    name: fulfillment-service
+
+server:
+  port: ${PORT:8187}

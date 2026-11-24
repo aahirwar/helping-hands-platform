@@ -40,7 +40,8 @@ public class UserRepository {
     public void createUser(UserProfile user) {
         jdbc.update(connection -> {
             PreparedStatement statement = connection.prepareStatement("""
-                    INSERT INTO users (id, role, display_name, phone, email, locality, help_areas, trust_score, onboarding_status, kyc_status, created_at, updated_at)\n                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    INSERT INTO users (id, role, display_name, phone, email, locality, help_areas, trust_score, onboarding_status, kyc_status, created_at, updated_at) 
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """);
             statement.setObject(1, user.id());
             statement.setString(2, user.role().name());

@@ -1,6 +1,6 @@
 package org.helpinghands.impact;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import org.helpinghands.impact.model.CollectImpactEventRequest;
 import org.helpinghands.impact.model.CollectImpactEventResult;
 import org.helpinghands.impact.model.ContributionRecord;

@@ -1,9 +1,16 @@
 # syntax=docker/dockerfile:1
 # -----------------------------------------------------------------------------
-# Stage 1: Build stage with Maven and Eclipse Temurin JDK 17
+# Stage 1: Build stage with Maven and GraalVM JDK 21
 # -----------------------------------------------------------------------------
-FROM maven:3.9-eclipse-temurin-17-jammy AS builder
+FROM maven:3.9-eclipse-temurin-21 AS maven-bin
+
+FROM ghcr.io/graalvm/jdk-community:21 AS builder
 WORKDIR /workspace
+
+# Copy Maven binary from maven-bin
+COPY --from=maven-bin /usr/share/maven /usr/share/maven
+ENV MAVEN_HOME=/usr/share/maven
+ENV PATH="${MAVEN_HOME}/bin:${PATH}"
 
 # Copy parent POM and sub-module POMs to leverage Docker cache for dependencies
 COPY pom.xml .
@@ -26,12 +33,12 @@ ARG SERVICE_NAME
 RUN mvn clean package -pl backend/${SERVICE_NAME} -am -DskipTests
 
 # -----------------------------------------------------------------------------
-# Stage 2: Lightweight Runtime Stage
+# Stage 2: Lightweight Runtime Stage with GraalVM JDK 21
 # -----------------------------------------------------------------------------
-FROM eclipse-temurin:17-jre-jammy AS runner
+FROM ghcr.io/graalvm/jdk-community:21 AS runner
 WORKDIR /app
 
-RUN addgroup -S appgroup && adduser -S appuser -G appgroup
+RUN groupadd -r appgroup && useradd -r -g appgroup appuser
 
 ARG SERVICE_NAME
 COPY --from=builder /workspace/backend/${SERVICE_NAME}/target/*.jar app.jar

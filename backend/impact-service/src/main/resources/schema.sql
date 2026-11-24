@@ -17,7 +17,7 @@ CREATE TABLE IF NOT EXISTS impact_metric_catalog (
     display_name VARCHAR(160) NOT NULL,
     description TEXT NOT NULL,
     unit VARCHAR(40) NOT NULL,
-    source_event_types TEXT ARRAY DEFAULT ARRAY[],
+    source_event_types TEXT ARRAY DEFAULT ARRAY[]::TEXT[],
     active BOOLEAN NOT NULL DEFAULT TRUE,
     updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 );

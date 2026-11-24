@@ -344,7 +344,7 @@ function HomeScreen({ currentUser, onUserChanged, onLogout }: {
             <Field label="Phone" value={phone} onChangeText={setPhone} keyboardType="phone-pad" />
             {mode === 'register' && (
               <>
-                <SegmentedControl values={['BENEFICIARY', 'HELPER', 'VERIFIER']} selected={role} onSelect={(value) => setRole(value as Role)} />
+                <SegmentedControl values={['BENEFICIARY', 'HELPER', 'VERIFIER', 'ORGANIZATION', 'ADMIN']} selected={role} onSelect={(value) => setRole(value as Role)} />
                 <Field label="Name" value={displayName} onChangeText={setDisplayName} />
                 <Field label="Email" value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" />
                 <Field label="Locality" value={locality} onChangeText={setLocality} />

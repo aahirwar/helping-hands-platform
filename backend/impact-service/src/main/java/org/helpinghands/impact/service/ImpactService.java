@@ -1,7 +1,7 @@
 package org.helpinghands.impact.service;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 import jakarta.validation.Valid;
 import org.helpinghands.impact.model.AuditEntry;
 import org.helpinghands.impact.model.BuildReportRequest;
@@ -153,7 +153,7 @@ public class ImpactService {
     private String serializePayload(Map<String, Object> payload) {
         try {
             return objectMapper.writeValueAsString(payload != null ? payload : new HashMap<>());
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             return "{}";
         }
     }

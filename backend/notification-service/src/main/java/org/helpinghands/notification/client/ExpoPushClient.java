@@ -1,6 +1,6 @@
 package org.helpinghands.notification.client;
 
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 import org.helpinghands.notification.adapter.ProviderResult;
 import org.helpinghands.notification.model.NotificationJob;
 import org.springframework.beans.factory.annotation.Value;

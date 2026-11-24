@@ -1,7 +1,7 @@
 package org.helpinghands.notification.service;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 import org.helpinghands.notification.adapter.ChannelAdapter;
 import org.helpinghands.notification.adapter.ProviderResult;
 import org.helpinghands.notification.adapter.PushAdapter;
@@ -298,7 +298,7 @@ public class NotificationService {
     private String toJson(Object value) {
         try {
             return objectMapper.writeValueAsString(value);
-        } catch (JsonProcessingException exception) {
+        } catch (JacksonException exception) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unable to serialize notification event");
         }
     }

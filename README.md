@@ -69,75 +69,52 @@ helping-hands-platform/
 - Legal assistance: legal advice, court representation, and documentation.
 - Livelihood support: job assistance, skill training, and small business support.
 
-## Local Docker Testing on macOS
+## Quick Start (Start All Services)
 
-Install Docker Desktop for Mac, open it, and wait until the Docker engine is
-running:
-
-```bash
-docker version
-docker compose version
-```
-
-From the repository root, copy the example environment file:
+Launch Docker Desktop, then run:
 
 ```bash
-cp .env.example .env
+./start-all.sh
 ```
 
-Build and start the local Docker stack from the repository root:
+This single command:
+1. Validates prerequisites (Docker & Docker Compose).
+2. Sets up `.env` from `.env.example` if needed.
+3. Starts the infrastructure tier (PostgreSQL, Redis, MinIO) and waits for health checks.
+4. Builds and launches all 9 backend microservices + Edge API Gateway.
+5. Polls health endpoints and presents an interactive status dashboard.
+
+### Other Useful Startup Commands
 
 ```bash
-docker compose config --quiet
-docker compose build --parallel
-docker compose up -d
-docker compose ps
+./start-all.sh --no-build       # Fast start using existing container images
+./start-all.sh --infra-only     # Start only DB, Redis, and MinIO for local IDE development
+./scripts/check-health.sh       # Run health probes on all 9 microservices
+./stop-all.sh                   # Gracefully stop all platform containers
+./stop-all.sh --clean           # Stop all containers and reset database/storage volumes
 ```
 
-This starts PostgreSQL, Redis, MinIO, the API gateway, and all backend
-services. Database tables are initialized automatically.
+## Microservice & Port Matrix
 
-- PostgreSQL on `localhost:5432`
-- Redis on `localhost:6379`
-- MinIO object storage on `localhost:9000`
-- MinIO console on `localhost:9001`
-
-Check service health:
-
-```bash
-curl http://localhost:8180/api/v1/health
-curl http://localhost:8181/api/v1/health
-curl http://localhost:8183/api/v1/health
-curl http://localhost:8184/api/v1/health
-curl http://localhost:8185/api/v1/health
-curl http://localhost:8186/api/v1/health
-curl http://localhost:8187/api/v1/health
-curl http://localhost:8188/api/v1/health
-curl http://localhost:8189/api/v1/health
-```
+- **PostgreSQL**: `localhost:5432`
+- **Redis**: `localhost:6379`
+- **MinIO Object Storage**: `localhost:9000` (API), `localhost:9001` (Console)
+- **API Gateway**: `http://localhost:8180`
+- **User Service**: `http://localhost:8181`
+- **Need Management Service**: `http://localhost:8183`
+- **Verification Service**: `http://localhost:8184`
+- **Matching Engine**: `http://localhost:8185`
+- **Trust & Fraud Service**: `http://localhost:8186`
+- **Fulfillment Service**: `http://localhost:8187`
+- **Notification Service**: `http://localhost:8188`
+- **Impact Service**: `http://localhost:8189`
 
 View logs while testing:
 
 ```bash
 docker compose logs -f --tail=100 api-gateway
-docker compose logs -f verification-service
+docker compose logs -f user-service
 ```
-
-Stop the stack:
-
-```bash
-docker compose down
-```
-
-Reset containers and local database/storage data:
-
-```bash
-docker compose down -v
-```
-
-If Docker cannot connect to its daemon, start Docker Desktop and retry. The
-provided Java and Maven images support standard macOS arm64 and amd64 hosts.
-
 
 ## API Contract
 

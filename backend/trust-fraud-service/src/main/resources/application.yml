@@ -1,0 +1,6 @@
+spring:
+  application:
+    name: trust-fraud-service
+
+server:
+  port: ${PORT:8186}
